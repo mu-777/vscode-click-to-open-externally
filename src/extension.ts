@@ -1,0 +1,197 @@
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { removeAssociations, syncAssociations } from './associations';
+import { launch } from './launcher';
+import { RemoteMode, RemoteSessionManager } from './remote';
+import { findRule, VIEW_TYPE } from './rules';
+
+let remote: RemoteSessionManager;
+
+/** テストから起動処理を差し替えるためのフック */
+export const hooks = { launch };
+
+async function openInVSCode(uri: vscode.Uri): Promise<void> {
+  try {
+    // 「エディターを選択して開く」ピッカー（組み込みの Open With...）
+    await vscode.commands.executeCommand('explorer.openWith', uri);
+  } catch {
+    await vscode.commands.executeCommand('vscode.openWith', uri, 'default');
+  }
+}
+
+/** ファイルを外部アプリで開く。成功したら true。 */
+export async function openExternally(uri: vscode.Uri, forcedMode?: RemoteMode): Promise<boolean> {
+  try {
+    let localPath: string | undefined;
+    if (uri.scheme === 'file') {
+      localPath = uri.fsPath;
+    } else {
+      localPath = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Window,
+          title: `${path.posix.basename(uri.path)} をダウンロード中`,
+        },
+        () => remote.prepare(uri, forcedMode)
+      );
+      if (!localPath) {
+        return false; // キャンセル
+      }
+    }
+    await hooks.launch(findRule(localPath), localPath);
+    return true;
+  } catch (e) {
+    const FALLBACK = 'VS Code で開く';
+    const c = await vscode.window.showErrorMessage(
+      `外部アプリで開けませんでした: ${(e as Error).message}`,
+      FALLBACK
+    );
+    if (c === FALLBACK) {
+      await openInVSCode(uri);
+    }
+    return false;
+  }
+}
+
+function findOwnTab(uri: vscode.Uri): vscode.Tab | undefined {
+  for (const g of vscode.window.tabGroups.all) {
+    for (const t of g.tabs) {
+      if (
+        t.input instanceof vscode.TabInputCustom &&
+        t.input.viewType === VIEW_TYPE &&
+        t.input.uri.toString() === uri.toString()
+      ) {
+        return t;
+      }
+    }
+  }
+  return undefined;
+}
+
+async function closeOwnTab(uri: vscode.Uri): Promise<void> {
+  // タブ登録より先に resolve が呼ばれる場合があるので数回試す
+  for (let i = 0; i < 10; i++) {
+    const tab = findOwnTab(uri);
+    if (tab) {
+      await vscode.window.tabGroups.close(tab);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+class ExternalEditorProvider implements vscode.CustomReadonlyEditorProvider {
+  openCustomDocument(uri: vscode.Uri): vscode.CustomDocument {
+    return { uri, dispose: () => undefined };
+  }
+
+  async resolveCustomEditor(
+    document: vscode.CustomDocument,
+    panel: vscode.WebviewPanel
+  ): Promise<void> {
+    const name = path.posix.basename(document.uri.path);
+    panel.webview.html = `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:1em">${name
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')} を外部アプリで開いています…</body></html>`;
+    const uri = document.uri;
+    // タブを先に閉じる（ダウンロードやダイアログの間も残さない）
+    void closeOwnTab(uri);
+    await openExternally(uri);
+  }
+}
+
+function targets(uri?: vscode.Uri, uris?: vscode.Uri[]): vscode.Uri[] {
+  if (uris && uris.length > 0) {
+    return uris;
+  }
+  if (uri instanceof vscode.Uri) {
+    return [uri];
+  }
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab?.input as { uri?: vscode.Uri } | undefined;
+  return tab?.uri ? [tab.uri] : [];
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  remote = new RemoteSessionManager(context);
+  context.subscriptions.push(remote);
+
+  context.subscriptions.push(
+    vscode.window.registerCustomEditorProvider(VIEW_TYPE, new ExternalEditorProvider(), {
+      supportsMultipleEditorsPerDocument: true,
+    }),
+
+    vscode.commands.registerCommand('externalOpener.openExternal', async (u?: vscode.Uri, us?: vscode.Uri[]) => {
+      for (const t of targets(u, us)) {
+        await openExternally(t);
+      }
+    }),
+    vscode.commands.registerCommand('externalOpener.openRemoteReadonly', async (u?: vscode.Uri, us?: vscode.Uri[]) => {
+      for (const t of targets(u, us)) {
+        await openExternally(t, 'readonly');
+      }
+    }),
+    vscode.commands.registerCommand('externalOpener.openRemoteWriteBack', async (u?: vscode.Uri, us?: vscode.Uri[]) => {
+      for (const t of targets(u, us)) {
+        await openExternally(t, 'writeBack');
+      }
+    }),
+    vscode.commands.registerCommand('externalOpener.openInVSCode', async (u?: vscode.Uri) => {
+      const [t] = targets(u);
+      if (t) {
+        await openInVSCode(t);
+      }
+    }),
+
+    vscode.commands.registerCommand('externalOpener.uploadNow', async () => {
+      const list = remote.writeBackSessions();
+      if (list.length === 0) {
+        vscode.window.showInformationMessage('書き戻し中のファイルはありません。');
+        return;
+      }
+      const pick = await vscode.window.showQuickPick(
+        list.map((r) => ({ label: path.basename(r.localPath), description: r.remoteUri, key: r.remoteUri })),
+        { placeHolder: 'アップロードするファイル' }
+      );
+      if (pick) {
+        await remote.uploadNow(pick.key);
+      }
+    }),
+    vscode.commands.registerCommand('externalOpener.stopSession', async () => {
+      const list = remote.allSessions();
+      if (list.length === 0) {
+        vscode.window.showInformationMessage('一時ファイルはありません。');
+        return;
+      }
+      const pick = await vscode.window.showQuickPick(
+        list.map((r) => ({
+          label: path.basename(r.localPath),
+          description: `${r.mode === 'writeBack' ? '書き戻し' : '読み取り専用'} — ${r.remoteUri}`,
+          key: r.remoteUri,
+        })),
+        { placeHolder: '停止して一時ファイルを削除するファイル（未送信の変更は失われます）' }
+      );
+      if (pick) {
+        await remote.stop(pick.key);
+      }
+    }),
+
+    vscode.commands.registerCommand('externalOpener.syncAssociations', () => syncAssociations(context, true)),
+    vscode.commands.registerCommand('externalOpener.removeAssociations', () => removeAssociations(context)),
+    vscode.commands.registerCommand('externalOpener.resetPrompts', async () => {
+      const n = await remote.resetChoices();
+      vscode.window.showInformationMessage(`「今後聞かない」の選択を ${n} 件リセットしました。`);
+    }),
+
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('externalOpener.rules') || e.affectsConfiguration('externalOpener.autoAssociate')) {
+        void syncAssociations(context);
+      }
+    })
+  );
+
+  void syncAssociations(context);
+  void remote.startup();
+}
+
+export function deactivate(): void {
+  /* 一時ファイルの掃除は次回起動時に行う（アプリが開いている可能性があるため） */
+}
