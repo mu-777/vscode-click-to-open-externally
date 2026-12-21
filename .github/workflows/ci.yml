@@ -20,8 +20,8 @@ jobs:
       file: ${{ steps.pkg.outputs.file }}
       url: ${{ steps.upload.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -43,10 +43,10 @@ jobs:
 
       - name: VSIX をアップロード
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.pkg.outputs.file }}
           path: ${{ steps.pkg.outputs.file }}
+          archive: false # zip にせず .vsix のままダウンロードできるようにする
           if-no-files-found: error
           retention-days: 30
 
@@ -70,10 +70,9 @@ jobs:
           body=$(printf '%s\n' \
             "### 動作確認用 VSIX" \
             "" \
-            "[\`$FILE\`]($URL) をダウンロード（zip を展開すると .vsix が出てくる）" \
-            "" \
-            "1. VS Code のコマンドパレットで「Extensions: Install from VSIX...」を実行" \
-            "2. 展開した .vsix を選び、ウィンドウを再読み込み" \
+            "1. [\`$FILE\`]($URL) をダウンロード" \
+            "2. VS Code のコマンドパレットで「Extensions: Install from VSIX...」を実行し、ダウンロードした .vsix を選ぶ" \
+            "3. ウィンドウを再読み込み" \
             "" \
             "PR を更新するたびにこのコメントを書き換える。保存期間は 30 日。([実行ログ]($RUN_URL))")
           # 前回のコメントがあれば書き換え、なければ新規に投稿する

@@ -7,7 +7,7 @@
 | デバッグ実行 | VS Code でこのフォルダを開いて F5（「Run Extension」） | 開発中にすぐ試す。普段のユーザー設定とは別のユーザーデータで、`test-fixtures/ws` を開いて起動する |
 | 自動テスト | `npm test`（fnm 環境では `fnm exec -- npm.cmd test`） | 変更後の確認。CI でも同じものが走る |
 | 手元で VSIX を作る | `npm run package` → コマンドパレット「Extensions: Install from VSIX...」で `external-opener-<version>.vsix` を選ぶ | 普段使いの VS Code に入れて試す |
-| PR の VSIX | PR を作ると CI が VSIX を作り、PR にダウンロードリンクをコメントする。zip を展開して「Install from VSIX...」で入れる | リリース前に、マージ予定の版を普段の環境で試す |
+| PR の VSIX | PR を作ると CI が VSIX を作り、PR にダウンロードリンクをコメントする。ダウンロードした .vsix を「Install from VSIX...」で入れる | リリース前に、マージ予定の版を普段の環境で試す |
 
 普段の VS Code に入れた VSIX は、Marketplace 版を入れるとき（または拡張機能画面からアンインストール）に置き換わる。
 
