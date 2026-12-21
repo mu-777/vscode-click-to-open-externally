@@ -63,27 +63,55 @@ async function writeAssociations(
   await context.globalState.update(MANAGED_KEY, managed);
 }
 
+/** ユーザーが別の操作（「常にこのアプリで開く」）で同意済みのパターン。確認ダイアログを省く */
+const preApproved = new Set<string>();
+
+export function preApproveAssociations(patterns: string[]): void {
+  for (const p of patterns) {
+    preApproved.add(p);
+  }
+}
+
+let queue: Promise<void> = Promise.resolve();
+
 /**
  * rules と editorAssociations を同期する。差分がある場合は確認を出す。
+ * 設定変更イベントと明示呼び出しが重なっても順に処理する。
  * @param interactive コマンドから呼ばれた場合 true（差分なしでも結果を通知）
  */
-export async function syncAssociations(
-  context: vscode.ExtensionContext,
-  interactive = false
-): Promise<void> {
+export function syncAssociations(context: vscode.ExtensionContext, interactive = false): Promise<void> {
+  const run = queue.then(() => doSync(context, interactive));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function doSync(context: vscode.ExtensionContext, interactive: boolean): Promise<void> {
   const cfg = vscode.workspace.getConfiguration('externalOpener');
   if (!interactive && !cfg.get<boolean>('autoAssociate', true)) {
     return;
   }
-  const managed = context.globalState.get<string[]>(MANAGED_KEY, []);
+  let managed = context.globalState.get<string[]>(MANAGED_KEY, []);
   const exts = ruleExtensions(getRules());
-  const plan = planAssociations(readGlobalAssociations(), managed, exts);
+  let plan = planAssociations(readGlobalAssociations(), managed, exts);
   const newManaged = exts.map((e) => `*.${e}`);
+
+  // 同意済みのものは先に確認なしで登録し、残りの差分だけを確認する
+  const approved = [...plan.add, ...plan.overwrite.map((o) => o.pattern)].filter((p) => preApproved.has(p));
+  if (approved.length > 0) {
+    const next = readGlobalAssociations();
+    for (const p of approved) {
+      preApproved.delete(p);
+      next[p] = VIEW_TYPE;
+    }
+    managed = [...new Set([...managed, ...approved])];
+    await writeAssociations(context, next, managed);
+    plan = planAssociations(readGlobalAssociations(), managed, exts);
+  }
 
   if (plan.add.length === 0 && plan.overwrite.length === 0 && plan.remove.length === 0) {
     await context.globalState.update(MANAGED_KEY, newManaged);
     if (interactive) {
-      vscode.window.showInformationMessage('editorAssociations は rules と一致しています。');
+      vscode.window.showInformationMessage('editorAssociations は apps / rules と一致しています。');
     }
     return;
   }

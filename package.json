@@ -5,6 +5,14 @@
   "version": "0.1.0",
   "publisher": "local",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mu-777/external-opener.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mu-777/external-opener/issues"
+  },
+  "homepage": "https://github.com/mu-777/external-opener#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -34,10 +42,21 @@
     "configuration": {
       "title": "External Opener",
       "properties": {
+        "externalOpener.apps": {
+          "type": "object",
+          "order": 1,
+          "default": {},
+          "additionalProperties": {
+            "type": "string",
+            "default": "default"
+          },
+          "markdownDescription": "拡張子ごとの起動アプリ。「項目の追加」で拡張子（例: `.xlsx`）を入力する。値は `default`（OS の既定アプリ）、実行ファイルのパス、または macOS のアプリ名（例: `Microsoft Excel`）。拡張子は大文字小文字を区別せず、先頭のドットは省略可。起動引数を指定するときは `#externalOpener.rules#` を使う。同じ拡張子が両方にあればこちらを優先する。"
+        },
         "externalOpener.rules": {
           "type": "array",
+          "order": 2,
           "default": [],
-          "markdownDescription": "拡張子と起動アプリの対応。`app` に `\"default\"` を指定すると OS の既定アプリで開く。`args` 内の `${file}` `${fileBasename}` `${fileDirname}` は置換される（省略時は `[\"${file}\"]`）。\n\n例: `{ \"extensions\": [\".xlsx\"], \"app\": \"C:\\\\Program Files\\\\Microsoft Office\\\\root\\\\Office16\\\\EXCEL.EXE\" }`",
+          "markdownDescription": "起動引数を指定したいときの設定（通常は `#externalOpener.apps#` を使う）。`app` に `\"default\"` を指定すると OS の既定アプリで開く。`args` 内の `${file}` `${fileBasename}` `${fileDirname}` は置換される（省略時は `[\"${file}\"]`）。\n\n例: `{ \"extensions\": [\".docx\"], \"app\": \"C:\\\\Program Files\\\\Microsoft Office\\\\root\\\\Office16\\\\WINWORD.EXE\", \"args\": [\"/q\", \"${file}\"] }`",
           "items": {
             "type": "object",
             "required": [
@@ -69,7 +88,7 @@
         "externalOpener.autoAssociate": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "`rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示）。"
+          "markdownDescription": "`apps` と `rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示）。"
         },
         "externalOpener.remote.mode": {
           "type": "string",
@@ -101,6 +120,11 @@
         "category": "External Opener"
       },
       {
+        "command": "externalOpener.openWithApp",
+        "title": "外部アプリで開く（アプリを選択）...",
+        "category": "External Opener"
+      },
+      {
         "command": "externalOpener.openRemoteReadonly",
         "title": "外部アプリで開く（読み取り専用）",
         "category": "External Opener"
@@ -127,7 +151,7 @@
       },
       {
         "command": "externalOpener.syncAssociations",
-        "title": "editorAssociations を rules に合わせて更新",
+        "title": "editorAssociations を apps / rules に合わせて更新",
         "category": "External Opener"
       },
       {
@@ -149,24 +173,33 @@
           "group": "navigation@90"
         },
         {
-          "command": "externalOpener.openRemoteReadonly",
-          "when": "!explorerResourceIsFolder && resourceScheme != file",
+          "command": "externalOpener.openWithApp",
+          "when": "!explorerResourceIsFolder",
           "group": "navigation@91"
         },
         {
-          "command": "externalOpener.openRemoteWriteBack",
+          "command": "externalOpener.openRemoteReadonly",
           "when": "!explorerResourceIsFolder && resourceScheme != file",
           "group": "navigation@92"
         },
         {
+          "command": "externalOpener.openRemoteWriteBack",
+          "when": "!explorerResourceIsFolder && resourceScheme != file",
+          "group": "navigation@93"
+        },
+        {
           "command": "externalOpener.openInVSCode",
           "when": "!explorerResourceIsFolder",
-          "group": "navigation@93"
+          "group": "navigation@94"
         }
       ],
       "commandPalette": [
         {
           "command": "externalOpener.openExternal",
+          "when": "false"
+        },
+        {
+          "command": "externalOpener.openWithApp",
           "when": "false"
         },
         {
@@ -185,6 +218,7 @@
     }
   },
   "scripts": {
+    "vscode:prepublish": "npm run compile",
     "compile": "tsc -p .",
     "watch": "tsc -watch -p .",
     "test": "npm run compile && node ./out/test/runTest.js",
@@ -195,7 +229,7 @@
     "@types/node": "^18.19.0",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^2.4.0",
-    "@vscode/vsce": "^3.2.0",
+    "@vscode/vsce": "^4.1.1",
     "mocha": "^10.4.0",
     "typescript": "^5.4.0"
   }

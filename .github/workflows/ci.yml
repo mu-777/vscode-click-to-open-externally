@@ -1,0 +1,80 @@
+# プルリクエストごとにテストし、動作確認用の VSIX を作ってダウンロードリンクを PR にコメントする
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # 利用者の主な環境に合わせて Windows でテストする
+    runs-on: windows-latest
+    outputs:
+      file: ${{ steps.pkg.outputs.file }}
+      url: ${{ steps.upload.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: VSIX を作る
+        id: pkg
+        shell: bash
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          file="${name}-${version}${PR:+-pr$PR}-${HEAD_SHA::7}.vsix"
+          npx vsce package --no-dependencies -o "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - name: VSIX をアップロード
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.file }}
+          path: ${{ steps.pkg.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30
+
+  comment:
+    needs: build
+    # フォークからの PR はトークンが読み取り専用なのでコメントしない
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: ダウンロードリンクを PR にコメント
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          FILE: ${{ needs.build.outputs.file }}
+          URL: ${{ needs.build.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body=$(printf '%s\n' \
+            "### 動作確認用 VSIX" \
+            "" \
+            "[\`$FILE\`]($URL) をダウンロード（zip を展開すると .vsix が出てくる）" \
+            "" \
+            "1. VS Code のコマンドパレットで「Extensions: Install from VSIX...」を実行" \
+            "2. 展開した .vsix を選び、ウィンドウを再読み込み" \
+            "" \
+            "PR を更新するたびにこのコメントを書き換える。保存期間は 30 日。([実行ログ]($RUN_URL))")
+          # 前回のコメントがあれば書き換え、なければ新規に投稿する
+          gh pr comment "$PR" --edit-last --body "$body" || gh pr comment "$PR" --body "$body"

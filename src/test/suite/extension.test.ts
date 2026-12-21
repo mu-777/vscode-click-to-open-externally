@@ -4,8 +4,10 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { buildLaunchCommand } from '../../launcher';
 import { planAssociations } from '../../associations';
-import { findRule, VIEW_TYPE } from '../../rules';
+import { appsToRules, findRule, VIEW_TYPE } from '../../rules';
 import { conflictCopyUri } from '../../remote';
+import { addExtensionToRules, removeExtensionFromApps } from '../../remember';
+import * as os from 'os';
 
 // 拡張ホストが読み込んだものと同じモジュールインスタンス
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -79,6 +81,20 @@ suite('unit', () => {
     assert.strictEqual(findRule('/a/b.txt', rules).app, 'default');
   });
 
+  test('appsToRules: 表記ゆれ・空の値、apps が rules より優先', () => {
+    const apps = appsToRules({ '.XLSX': 'excel', '*.pdf': 'default', csv: '', '': 'x', bad: 1 });
+    assert.deepStrictEqual(apps, [
+      { extensions: ['.XLSX'], app: 'excel' },
+      { extensions: ['*.pdf'], app: 'default' },
+    ]);
+    assert.deepStrictEqual(appsToRules(['x']), []);
+    const merged = [...apps, { extensions: ['xlsx', 'csv'], app: 'other' }];
+    assert.strictEqual(findRule('/a/b.xlsx', merged).app, 'excel');
+    assert.strictEqual(findRule('/a/b.pdf', merged).app, 'default');
+    assert.strictEqual(findRule('/a/b.csv', merged).app, 'other');
+    assert.deepStrictEqual(removeExtensionFromApps({ '.XLSX': 'a', xlsx: 'b', pdf: 'c' }, 'xlsx'), { pdf: 'c' });
+  });
+
   test('buildLaunchCommand: OS 別', () => {
     const def = { extensions: [], app: 'default' };
     const w = buildLaunchCommand(def, 'C:\\a b\\x&y.xlsx', 'win32');
@@ -109,6 +125,26 @@ suite('unit', () => {
     assert.deepStrictEqual(p.remove, ['*.old']);
     assert.strictEqual(p.next['*.mine'], 'other');
     assert.strictEqual(p.next['*.old'], undefined);
+  });
+
+  test('addExtensionToRules: 他のルールから外し、同じ起動方法のルールへまとめる', () => {
+    const rules = [
+      { extensions: ['.png', '.JPG'], app: 'viewer', note: 'keep' },
+      { extensions: ['.xlsx'], app: 'excel' },
+      { extensions: ['.csv'], app: 'excel', args: ['/r', '${file}'] },
+    ];
+    // jpg を excel（引数なし）へ移す。大文字小文字は区別しない
+    assert.deepStrictEqual(addExtensionToRules(rules, 'jpg', { extensions: [], app: 'excel' }), [
+      { extensions: ['.png'], app: 'viewer', note: 'keep' },
+      { extensions: ['.xlsx', '.jpg'], app: 'excel' },
+      { extensions: ['.csv'], app: 'excel', args: ['/r', '${file}'] },
+    ]);
+    // 移した結果空になったルールは消え、該当がなければ新規ルール
+    assert.deepStrictEqual(addExtensionToRules(rules, '.xlsx', { extensions: [], app: 'default' }), [
+      rules[0],
+      rules[2],
+      { extensions: ['.xlsx'], app: 'default' },
+    ]);
   });
 
   test('conflictCopyUri', () => {
@@ -160,6 +196,10 @@ suite('integration', () => {
     const origInfo = vscode.window.showInformationMessage;
     (vscode.window as any).showInformationMessage = async () => '適用';
     try {
+      // Settings 画面の apps の拡張子も登録される
+      await vscode.workspace
+        .getConfiguration('externalOpener')
+        .update('apps', { '.ApP1': 'default' }, vscode.ConfigurationTarget.Workspace);
       await vscode.commands.executeCommand('externalOpener.syncAssociations');
     } finally {
       (vscode.window as any).showInformationMessage = origInfo;
@@ -167,6 +207,7 @@ suite('integration', () => {
     const assoc = vscode.workspace.getConfiguration('workbench').inspect<Record<string, string>>('editorAssociations')!.globalValue!;
     assert.strictEqual(assoc['*.xyz'], VIEW_TYPE);
     assert.strictEqual(assoc['*.pptx'], VIEW_TYPE);
+    assert.strictEqual(assoc['*.app1'], VIEW_TYPE);
 
     const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, 'sample.xyz');
     launched.length = 0;
@@ -179,7 +220,55 @@ suite('integration', () => {
     await vscode.commands.executeCommand('externalOpener.removeAssociations');
     const after = vscode.workspace.getConfiguration('workbench').inspect<Record<string, string>>('editorAssociations')!.globalValue ?? {};
     assert.strictEqual(after['*.xyz'], undefined);
+    // autoAssociate がオフの間に消す（削除確認のダイアログを出さない）
+    await vscode.workspace.getConfiguration('externalOpener').update('apps', undefined, vscode.ConfigurationTarget.Workspace);
     await vscode.workspace.getConfiguration('externalOpener').update('autoAssociate', undefined, vscode.ConfigurationTarget.Global);
+  });
+
+  test('右クリックで開いて「常にこのアプリで開く」→ apps と editorAssociations に確認なしで登録', async () => {
+    const cfg = () => vscode.workspace.getConfiguration('externalOpener');
+    await cfg().update('autoAssociate', true, vscode.ConfigurationTarget.Workspace);
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'eo-')), 'a.qqq');
+    fs.writeFileSync(file, 'x');
+    const messages: string[] = [];
+    const origInfo = vscode.window.showInformationMessage;
+    (vscode.window as any).showInformationMessage = async (msg: string) => {
+      messages.push(msg);
+      return msg.startsWith('今後 .qqq') ? '常にこのアプリで開く' : undefined;
+    };
+    try {
+      // ルールのある拡張子では聞かない
+      await vscode.commands.executeCommand(
+        'externalOpener.openExternal',
+        vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, 'sample.xyz')
+      );
+      launched.length = 0;
+      await vscode.commands.executeCommand('externalOpener.openExternal', vscode.Uri.file(file));
+      assert.strictEqual(launched.length, 1);
+      const assoc = () =>
+        vscode.workspace.getConfiguration('workbench').inspect<Record<string, string>>('editorAssociations')!
+          .globalValue ?? {};
+      await waitFor(() => assoc()['*.qqq'] === VIEW_TYPE);
+      // 引数なしのアプリは Settings 画面に出る apps へ（apps 未定義ならユーザー設定）。rules には書かない
+      assert.strictEqual(cfg().inspect<Record<string, string>>('apps')!.globalValue!['.qqq'], 'default');
+      const rules = cfg().inspect<{ extensions: string[]; app: string }[]>('rules')!.workspaceValue!;
+      assert.ok(!rules.some((r) => r.extensions.includes('.qqq')));
+      // 「今後…」は .qqq だけ。.qqq の関連付けは確認ダイアログに含めない
+      assert.deepStrictEqual(
+        messages.filter((m) => m.startsWith('今後')),
+        ['今後 .qqq のファイルは OS の既定アプリ で開きますか？']
+      );
+    } finally {
+      // 後片付けで出る同期の確認ダイアログには「閉じる」で答える
+      (vscode.window as any).showInformationMessage = async () => undefined;
+      await vscode.commands.executeCommand('externalOpener.removeAssociations');
+      await cfg().update('autoAssociate', undefined, vscode.ConfigurationTarget.Workspace);
+      await cfg().update('apps', undefined, vscode.ConfigurationTarget.Global);
+      await cfg().update('rules', [{ extensions: ['.xyz', '.pptx'], app: 'default' }], vscode.ConfigurationTarget.Workspace);
+      await cfg().update('autoAssociate', undefined, vscode.ConfigurationTarget.Global);
+      await sleep(500);
+      (vscode.window as any).showInformationMessage = origInfo;
+    }
   });
 
   test('リモート: 読み取り専用で一時ファイルを開く', async () => {

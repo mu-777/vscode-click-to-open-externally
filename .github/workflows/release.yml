@@ -1,0 +1,129 @@
+# main の package.json のバージョンがまだ公開されていなければ（タグ v<version> がなければ）、
+# テストしてから Marketplace に公開し、VSIX を添付した GitHub Release を作る。
+#
+# 起動のしかた:
+#   - main への push（package.json の version を上げてマージしたとき）
+#   - Actions 画面の「Run workflow」で bump（patch / minor / major）を選ぶ
+#     → package.json のバージョンを上げるコミットを main に push してから公開する
+#
+# Marketplace へは Trusted Publishing（OIDC）で公開するので、トークンのシークレットは不要。
+# Marketplace のパブリッシャー管理画面で、このファイル名（release.yml）を指定したポリシーを作っておくこと。
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: バージョンの上げ方（none は今の package.json のバージョンのまま公開）
+        type: choice
+        options: [patch, minor, major, none]
+        default: patch
+
+permissions:
+  contents: read
+
+# 公開は同時に 1 つだけ。途中で取り消さない
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # バージョンを上げるコミットの push
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+      version: ${{ steps.check.outputs.version }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - name: main 以外からの手動実行を止める
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Release は main ブランチで実行してください（今: $GITHUB_REF）"
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # タグも取る
+
+      - name: バージョンを上げて main に push
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version "$BUMP" --no-git-tag-version
+          version=$(node -p "require('./package.json').version")
+          git commit -am "Release v$version"
+          git push origin HEAD:main
+
+      - name: 公開するか判定
+        id: check
+        run: |
+          version=$(node -p "require('./package.json').version")
+          publisher=$(node -p "require('./package.json').publisher")
+          release=true
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::notice::v$version は公開済み（タグ v$version あり）なのでスキップします"
+            release=false
+          elif [ "$publisher" = "local" ]; then
+            echo "::warning::package.json の publisher が \"local\" のままなので公開しません。Marketplace のパブリッシャー ID に変えてください"
+            release=false
+          fi
+          {
+            echo "release=$release"
+            echo "version=$version"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  publish:
+    needs: [prepare, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub Release とタグの作成
+      id-token: write # Marketplace の Trusted Publishing（OIDC）
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+
+      - name: VSIX を作る
+        run: |
+          name=$(node -p "require('./package.json').name")
+          echo "VSIX=${name}-${VERSION}.vsix" >> "$GITHUB_ENV"
+          npx vsce package --no-dependencies -o "${name}-${VERSION}.vsix"
+
+      - name: Marketplace に公開
+        run: npx vsce publish --oidc --packagePath "$VSIX"
+
+      - name: GitHub Release を作る（タグ v<version> も作られる）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" "$VSIX" --target "$SHA" --title "v$VERSION" --generate-notes

@@ -9,20 +9,37 @@ export interface Rule {
   args?: string[];
 }
 
+/** ".xlsx" "xlsx" "*.xlsx" を "xlsx" にそろえる */
 export function normalizeExt(ext: string): string {
-  const e = ext.trim().toLowerCase();
-  return e.startsWith('.') ? e.slice(1) : e;
+  return ext.trim().toLowerCase().replace(/^\*?\./, '');
 }
 
-export function getRules(): Rule[] {
-  const raw = vscode.workspace.getConfiguration('externalOpener').get<unknown>('rules');
-  if (!Array.isArray(raw)) {
+/** externalOpener.apps（Settings 画面で編集する { 拡張子: アプリ }）をルールにする */
+export function appsToRules(apps: unknown): Rule[] {
+  if (!apps || typeof apps !== 'object' || Array.isArray(apps)) {
     return [];
   }
-  return raw.filter(
-    (r): r is Rule =>
-      !!r && Array.isArray(r.extensions) && typeof r.app === 'string' && r.app.trim() !== ''
-  );
+  return Object.entries(apps as Record<string, unknown>)
+    .filter((e): e is [string, string] => normalizeExt(e[0]) !== '' && typeof e[1] === 'string' && e[1].trim() !== '')
+    .map(([ext, app]) => ({ extensions: [ext], app }));
+}
+
+/**
+ * apps と rules を合わせたルール。findRule は同じ長さなら先のルールを採るので、
+ * apps を rules より、apps の中ではワークスペース設定をユーザー設定より先に並べる
+ * （".xlsx" と "xlsx" のように表記が違うキーはマージで上書きされないため、get ではなく inspect で順をつける）。
+ */
+export function getRules(): Rule[] {
+  const cfg = vscode.workspace.getConfiguration('externalOpener');
+  const a = cfg.inspect<unknown>('apps');
+  const apps = [a?.workspaceFolderValue, a?.workspaceValue, a?.globalValue, a?.defaultValue].flatMap(appsToRules);
+  const raw = cfg.get<unknown>('rules');
+  const rules = Array.isArray(raw)
+    ? raw.filter(
+        (r): r is Rule => !!r && Array.isArray(r.extensions) && typeof r.app === 'string' && r.app.trim() !== ''
+      )
+    : [];
+  return [...apps, ...rules];
 }
 
 /** 拡張子の一覧（正規化・重複除去済み） */

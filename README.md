@@ -11,33 +11,45 @@ VS Code のエクスプローラーでファイルを開いたとき、拡張子
 
 ## 設定
 
-`settings.json`（ユーザー設定）に書く。
+### 拡張子と起動アプリ（Settings 画面）
+
+1. 設定画面（`Ctrl+,`）で「External Opener」を検索する
+2. 「Apps」の「項目の追加」を押し、拡張子（例: `.xlsx`）を入力する。値には `default` が入る
+3. 別のアプリで開くときは、値を書き換える
+
+| 値 | 動作 |
+|---|---|
+| `default` | OS の既定アプリで開く |
+| 実行ファイルのパス（例: `C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE`） | そのアプリで開く |
+| macOS のアプリ名（例: `Microsoft PowerPoint`） | `open -a` で開く |
+
+拡張子は大文字小文字を区別せず、先頭のドット（`*.` も可）は省略できる。複合拡張子（`.tar.gz`）は長い方が優先。
+
+### 起動引数を指定する（settings.json）
+
+起動引数が要るときだけ、`settings.json` に `externalOpener.rules` を書く。`${file}` `${fileBasename}` `${fileDirname}` は置換される。
 
 ```jsonc
 "externalOpener.rules": [
-  // OS の既定アプリで開く
-  { "extensions": [".png", ".jpg", ".pdf"], "app": "default" },
-  // Windows: 実行ファイルを指定
-  { "extensions": [".xlsx", ".xls"], "app": "C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE" },
-  // macOS: アプリ名を指定（open -a で起動）
-  { "extensions": [".pptx"], "app": "Microsoft PowerPoint" },
-  // 引数を指定（${file} ${fileBasename} ${fileDirname} を置換）
   { "extensions": [".docx"], "app": "C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE", "args": ["/q", "${file}"] }
 ]
 ```
 
+同じ拡張子が `apps` と `rules` の両方にあれば、`apps` が優先。
+
 | 設定 | 既定値 | 内容 |
 |---|---|---|
-| `externalOpener.rules` | `[]` | 拡張子と起動アプリの対応。拡張子は大文字小文字を区別せず、先頭のドットは省略可。複合拡張子（`.tar.gz`）は長い方が優先 |
-| `externalOpener.autoAssociate` | `true` | `rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示） |
+| `externalOpener.apps` | `{}` | 拡張子 → 起動アプリ。Settings 画面で編集する |
+| `externalOpener.rules` | `[]` | 起動引数つきの対応（settings.json で編集） |
+| `externalOpener.autoAssociate` | `true` | `apps` と `rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示） |
 | `externalOpener.remote.mode` | `ask` | リモートのファイルの開き方。`ask`（毎回選ぶ）/ `readonly` / `writeBack` |
 | `externalOpener.remote.pollIntervalSeconds` | `3` | 書き戻しモードで、ローカルの変更を確認する間隔（ファイル監視の取りこぼし対策） |
 
 ### `workbench.editorAssociations` について
 
-VS Code 本体の設定で、「どの拡張子をどのエディタで開くか」を決める。この拡張機能は `rules` の拡張子を `"*.xlsx": "externalOpener.open"` の形で自動登録する。
+VS Code 本体の設定で、「どの拡張子をどのエディタで開くか」を決める。この拡張機能は `apps` と `rules` の拡張子を `"*.xlsx": "externalOpener.open"` の形で自動登録する。
 
-- `rules` から外した拡張子は自動で削除する。ただし、手動で別のエディタに変えたものは削除しない
+- `apps` / `rules` から外した拡張子は自動で削除する。ただし、手動で別のエディタに変えたものは削除しない
 - 他のエディタが割り当て済みの拡張子は、確認ダイアログで「上書き」と表示する
 - アンインストールする前に、コマンド「External Opener: この拡張機能が登録した editorAssociations を削除」を実行する（設定が残るため）
 
@@ -45,10 +57,25 @@ VS Code 本体の設定で、「どの拡張子をどのエディタで開くか
 
 | 操作 | 動作 |
 |---|---|
-| エクスプローラーでクリック / ダブルクリック | `rules` のアプリで開く。VS Code のタブが一瞬表示されてから閉じる |
-| 右クリック →「外部アプリで開く」 | 関連付けの有無にかかわらず外部アプリで開く（`rules` にない拡張子は OS の既定アプリ） |
+| エクスプローラーでクリック / ダブルクリック | 設定したアプリで開く。VS Code のタブが一瞬表示されてから閉じる |
+| 右クリック →「外部アプリで開く」 | 関連付けの有無にかかわらず外部アプリで開く（設定にない拡張子は OS の既定アプリ） |
+| 右クリック →「外部アプリで開く（アプリを選択）...」 | OS の既定アプリ・設定にあるアプリ・「参照...」で選んだアプリで開く |
 | 右クリック →「VS Code で開く」 | エディタを選んで VS Code 内で開く |
 | 右クリック →「外部アプリで開く（読み取り専用 / 書き戻しあり）」 | リモートのファイルのみ。今回だけモードを指定して開く |
+
+### 一度開いたアプリを拡張子に記憶する
+
+右クリックから外部アプリで開いたあと、次の場合に「今後 .xxx のファイルは ○○ で開きますか？」と通知する。
+
+- 設定にない拡張子を開いたとき
+- 「アプリを選択」で、設定と違うアプリを選んだとき
+
+「常にこのアプリで開く」を押すと、その拡張子を設定に追加する。`autoAssociate` がオンなら `workbench.editorAssociations` にも確認なしで登録するので、以後はクリックするだけでそのアプリで開く。
+
+- 起動引数のないアプリは `apps`（Settings 画面に表示される）に追加し、`rules` にあった同じ拡張子はそこから外す
+- 起動引数のあるアプリ（`rules` から選んだもの）は `rules` に追加し、`apps` にあった同じ拡張子はそこから外す
+- 書き込み先は、その設定をワークスペース設定に書いている場合はワークスペース設定、それ以外はユーザー設定
+- 「この拡張子は聞かない」を押すと、その拡張子では以後通知しない（「アプリを選択」で開いた場合は除く）。コマンド「「今後聞かない」の選択をリセット」で元に戻せる
 
 ## リモートのファイル
 
