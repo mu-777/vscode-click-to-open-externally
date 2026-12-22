@@ -1,11 +1,11 @@
-# External Opener
+# Click to Open Externally
 
 VS Code のエクスプローラーでファイルを開いたとき、拡張子ごとに指定したデスクトップアプリ（Excel、PowerPoint、画像ビューアなど）で開く拡張機能。リモート接続（SSH / WSL / Dev Container）中は、ファイルを手元に一時ダウンロードして開き、必要なら保存時にリモートへ書き戻す。
 
 ## インストール
 
 1. VS Code のコマンドパレットで「Extensions: Install from VSIX...」を実行
-2. `external-opener-0.1.0.vsix` を選択
+2. `click-to-open-externally-0.1.0.vsix` を選択
 
 リモート接続中でも、この拡張機能は手元の PC 側で動く（`extensionKind: ["ui"]`）。リモート側へのインストールは不要。
 
@@ -13,7 +13,7 @@ VS Code のエクスプローラーでファイルを開いたとき、拡張子
 
 ### 拡張子と起動アプリ（Settings 画面）
 
-1. 設定画面（`Ctrl+,`）で「External Opener」を検索する
+1. 設定画面（`Ctrl+,`）で「Click to Open Externally」を検索する
 2. 「Apps」の「項目の追加」を押し、拡張子（例: `.xlsx`）を入力する。値には `default` が入る
 3. 別のアプリで開くときは、値を書き換える
 
@@ -27,10 +27,10 @@ VS Code のエクスプローラーでファイルを開いたとき、拡張子
 
 ### 起動引数を指定する（settings.json）
 
-起動引数が要るときだけ、`settings.json` に `externalOpener.rules` を書く。`${file}` `${fileBasename}` `${fileDirname}` は置換される。
+起動引数が要るときだけ、`settings.json` に `clickToOpenExternally.rules` を書く。`${file}` `${fileBasename}` `${fileDirname}` は置換される。
 
 ```jsonc
-"externalOpener.rules": [
+"clickToOpenExternally.rules": [
   { "extensions": [".docx"], "app": "C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE", "args": ["/q", "${file}"] }
 ]
 ```
@@ -39,19 +39,19 @@ VS Code のエクスプローラーでファイルを開いたとき、拡張子
 
 | 設定 | 既定値 | 内容 |
 |---|---|---|
-| `externalOpener.apps` | `{}` | 拡張子 → 起動アプリ。Settings 画面で編集する |
-| `externalOpener.rules` | `[]` | 起動引数つきの対応（settings.json で編集） |
-| `externalOpener.autoAssociate` | `true` | `apps` と `rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示） |
-| `externalOpener.remote.mode` | `ask` | リモートのファイルの開き方。`ask`（毎回選ぶ）/ `readonly` / `writeBack` |
-| `externalOpener.remote.pollIntervalSeconds` | `3` | 書き戻しモードで、ローカルの変更を確認する間隔（ファイル監視の取りこぼし対策） |
+| `clickToOpenExternally.apps` | `{}` | 拡張子 → 起動アプリ。Settings 画面で編集する |
+| `clickToOpenExternally.rules` | `[]` | 起動引数つきの対応（settings.json で編集） |
+| `clickToOpenExternally.autoAssociate` | `true` | `apps` と `rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示） |
+| `clickToOpenExternally.remote.mode` | `ask` | リモートのファイルの開き方。`ask`（毎回選ぶ）/ `readonly` / `writeBack` |
+| `clickToOpenExternally.remote.pollIntervalSeconds` | `3` | 書き戻しモードで、ローカルの変更を確認する間隔（ファイル監視の取りこぼし対策） |
 
 ### `workbench.editorAssociations` について
 
-VS Code 本体の設定で、「どの拡張子をどのエディタで開くか」を決める。この拡張機能は `apps` と `rules` の拡張子を `"*.xlsx": "externalOpener.open"` の形で自動登録する。
+VS Code 本体の設定で、「どの拡張子をどのエディタで開くか」を決める。この拡張機能は `apps` と `rules` の拡張子を `"*.xlsx": "clickToOpenExternally.open"` の形で自動登録する。
 
 - `apps` / `rules` から外した拡張子は自動で削除する。ただし、手動で別のエディタに変えたものは削除しない
 - 他のエディタが割り当て済みの拡張子は、確認ダイアログで「上書き」と表示する
-- アンインストールする前に、コマンド「External Opener: この拡張機能が登録した editorAssociations を削除」を実行する（設定が残るため）
+- アンインストールする前に、コマンド「Click to Open Externally: この拡張機能が登録した editorAssociations を削除」を実行する（設定が残るため）
 
 ## 使い方
 
@@ -79,7 +79,7 @@ VS Code 本体の設定で、「どの拡張子をどのエディタで開くか
 
 ## リモートのファイル
 
-1. リモートのファイルを手元の一時フォルダ（`<OS の一時フォルダ>/vscode-external-opener/`）へダウンロードし、アプリで開く
+1. リモートのファイルを手元の一時フォルダ（`<OS の一時フォルダ>/vscode-click-to-open-externally/`）へダウンロードし、アプリで開く
 2. モードによって動作が変わる
 
 | モード | 動作 |

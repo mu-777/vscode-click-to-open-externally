@@ -27,7 +27,7 @@ export function sha256(data: Uint8Array): string {
 }
 
 export function tempRoot(): string {
-  return path.join(os.tmpdir(), 'vscode-external-opener');
+  return path.join(os.tmpdir(), 'vscode-click-to-open-externally');
 }
 
 export function localPathFor(uri: vscode.Uri): string {
@@ -91,7 +91,7 @@ class Session {
       /* ポーリングで補う */
     }
     const sec = vscode.workspace
-      .getConfiguration('externalOpener')
+      .getConfiguration('clickToOpenExternally')
       .get<number>('remote.pollIntervalSeconds', 3);
     this.lastStat = this.statKey();
     this.timer = setInterval(() => {
@@ -359,7 +359,7 @@ export class RemoteSessionManager implements vscode.Disposable {
 
   private async resolveMode(uri: vscode.Uri): Promise<RemoteMode | undefined> {
     const setting = vscode.workspace
-      .getConfiguration('externalOpener')
+      .getConfiguration('clickToOpenExternally')
       .get<string>('remote.mode', 'ask');
     if (setting === 'readonly' || setting === 'writeBack') {
       return setting;

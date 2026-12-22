@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 
-export const VIEW_TYPE = 'externalOpener.open';
+export const VIEW_TYPE = 'clickToOpenExternally.open';
 
 export interface Rule {
   extensions: string[];
@@ -14,7 +14,7 @@ export function normalizeExt(ext: string): string {
   return ext.trim().toLowerCase().replace(/^\*?\./, '');
 }
 
-/** externalOpener.apps（Settings 画面で編集する { 拡張子: アプリ }）をルールにする */
+/** clickToOpenExternally.apps（Settings 画面で編集する { 拡張子: アプリ }）をルールにする */
 export function appsToRules(apps: unknown): Rule[] {
   if (!apps || typeof apps !== 'object' || Array.isArray(apps)) {
     return [];
@@ -30,7 +30,7 @@ export function appsToRules(apps: unknown): Rule[] {
  * （".xlsx" と "xlsx" のように表記が違うキーはマージで上書きされないため、get ではなく inspect で順をつける）。
  */
 export function getRules(): Rule[] {
-  const cfg = vscode.workspace.getConfiguration('externalOpener');
+  const cfg = vscode.workspace.getConfiguration('clickToOpenExternally');
   const a = cfg.inspect<unknown>('apps');
   const apps = [a?.workspaceFolderValue, a?.workspaceValue, a?.globalValue, a?.defaultValue].flatMap(appsToRules);
   const raw = cfg.get<unknown>('rules');

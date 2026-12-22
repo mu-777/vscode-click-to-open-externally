@@ -147,10 +147,10 @@ export function activate(context: vscode.ExtensionContext): void {
       supportsMultipleEditorsPerDocument: true,
     }),
 
-    vscode.commands.registerCommand('externalOpener.openExternal', (u?: vscode.Uri, us?: vscode.Uri[]) =>
+    vscode.commands.registerCommand('clickToOpenExternally.openExternal', (u?: vscode.Uri, us?: vscode.Uri[]) =>
       openFromMenu(context, targets(u, us))
     ),
-    vscode.commands.registerCommand('externalOpener.openWithApp', async (u?: vscode.Uri, us?: vscode.Uri[]) => {
+    vscode.commands.registerCommand('clickToOpenExternally.openWithApp', async (u?: vscode.Uri, us?: vscode.Uri[]) => {
       const ts = targets(u, us);
       if (ts.length === 0) {
         return;
@@ -160,20 +160,20 @@ export function activate(context: vscode.ExtensionContext): void {
         await openFromMenu(context, ts, undefined, rule);
       }
     }),
-    vscode.commands.registerCommand('externalOpener.openRemoteReadonly', (u?: vscode.Uri, us?: vscode.Uri[]) =>
+    vscode.commands.registerCommand('clickToOpenExternally.openRemoteReadonly', (u?: vscode.Uri, us?: vscode.Uri[]) =>
       openFromMenu(context, targets(u, us), 'readonly')
     ),
-    vscode.commands.registerCommand('externalOpener.openRemoteWriteBack', (u?: vscode.Uri, us?: vscode.Uri[]) =>
+    vscode.commands.registerCommand('clickToOpenExternally.openRemoteWriteBack', (u?: vscode.Uri, us?: vscode.Uri[]) =>
       openFromMenu(context, targets(u, us), 'writeBack')
     ),
-    vscode.commands.registerCommand('externalOpener.openInVSCode', async (u?: vscode.Uri) => {
+    vscode.commands.registerCommand('clickToOpenExternally.openInVSCode', async (u?: vscode.Uri) => {
       const [t] = targets(u);
       if (t) {
         await openInVSCode(t);
       }
     }),
 
-    vscode.commands.registerCommand('externalOpener.uploadNow', async () => {
+    vscode.commands.registerCommand('clickToOpenExternally.uploadNow', async () => {
       const list = remote.writeBackSessions();
       if (list.length === 0) {
         vscode.window.showInformationMessage('書き戻し中のファイルはありません。');
@@ -187,7 +187,7 @@ export function activate(context: vscode.ExtensionContext): void {
         await remote.uploadNow(pick.key);
       }
     }),
-    vscode.commands.registerCommand('externalOpener.stopSession', async () => {
+    vscode.commands.registerCommand('clickToOpenExternally.stopSession', async () => {
       const list = remote.allSessions();
       if (list.length === 0) {
         vscode.window.showInformationMessage('一時ファイルはありません。');
@@ -206,18 +206,18 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
 
-    vscode.commands.registerCommand('externalOpener.syncAssociations', () => syncAssociations(context, true)),
-    vscode.commands.registerCommand('externalOpener.removeAssociations', () => removeAssociations(context)),
-    vscode.commands.registerCommand('externalOpener.resetPrompts', async () => {
+    vscode.commands.registerCommand('clickToOpenExternally.syncAssociations', () => syncAssociations(context, true)),
+    vscode.commands.registerCommand('clickToOpenExternally.removeAssociations', () => removeAssociations(context)),
+    vscode.commands.registerCommand('clickToOpenExternally.resetPrompts', async () => {
       const n = (await remote.resetChoices()) + (await resetNoAsk(context));
       vscode.window.showInformationMessage(`「今後聞かない」の選択を ${n} 件リセットしました。`);
     }),
 
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
-        e.affectsConfiguration('externalOpener.apps') ||
-        e.affectsConfiguration('externalOpener.rules') ||
-        e.affectsConfiguration('externalOpener.autoAssociate')
+        e.affectsConfiguration('clickToOpenExternally.apps') ||
+        e.affectsConfiguration('clickToOpenExternally.rules') ||
+        e.affectsConfiguration('clickToOpenExternally.autoAssociate')
       ) {
         void syncAssociations(context);
       }

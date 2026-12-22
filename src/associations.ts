@@ -86,7 +86,7 @@ export function syncAssociations(context: vscode.ExtensionContext, interactive =
 }
 
 async function doSync(context: vscode.ExtensionContext, interactive: boolean): Promise<void> {
-  const cfg = vscode.workspace.getConfiguration('externalOpener');
+  const cfg = vscode.workspace.getConfiguration('clickToOpenExternally');
   if (!interactive && !cfg.get<boolean>('autoAssociate', true)) {
     return;
   }
@@ -129,7 +129,7 @@ async function doSync(context: vscode.ExtensionContext, interactive: boolean): P
   const APPLY = '適用';
   const DISABLE = '自動同期をオフ';
   const choice = await vscode.window.showInformationMessage(
-    'External Opener: ユーザー設定 workbench.editorAssociations を更新します。',
+    'Click to Open Externally: ユーザー設定 workbench.editorAssociations を更新します。',
     { modal: true, detail: lines.join('\n') },
     APPLY,
     DISABLE
@@ -150,7 +150,7 @@ export async function removeAssociations(context: vscode.ExtensionContext): Prom
     return;
   }
   await writeAssociations(context, plan.next, []);
-  const cfg = vscode.workspace.getConfiguration('externalOpener');
+  const cfg = vscode.workspace.getConfiguration('clickToOpenExternally');
   if (cfg.get<boolean>('autoAssociate', true)) {
     await cfg.update('autoAssociate', false, vscode.ConfigurationTarget.Global);
   }

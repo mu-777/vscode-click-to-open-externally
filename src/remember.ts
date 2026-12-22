@@ -76,7 +76,7 @@ type Scope = vscode.ConfigurationTarget.Global | vscode.ConfigurationTarget.Work
 const SCOPES: Scope[] = [vscode.ConfigurationTarget.Global, vscode.ConfigurationTarget.Workspace];
 
 function scopeValue<T>(key: string, scope: Scope): T | undefined {
-  const i = vscode.workspace.getConfiguration('externalOpener').inspect<T>(key);
+  const i = vscode.workspace.getConfiguration('clickToOpenExternally').inspect<T>(key);
   return scope === vscode.ConfigurationTarget.Workspace ? i?.workspaceValue : i?.globalValue;
 }
 
@@ -89,7 +89,7 @@ function writeScope(key: string): Scope {
 
 /** ユーザー設定・ワークスペース設定の両方で、apps または rules から ext を外す */
 async function removeExtensionEverywhere(key: 'apps' | 'rules', ext: string): Promise<void> {
-  const cfg = vscode.workspace.getConfiguration('externalOpener');
+  const cfg = vscode.workspace.getConfiguration('clickToOpenExternally');
   for (const scope of SCOPES) {
     if (key === 'apps') {
       const cur = scopeValue<Record<string, unknown>>('apps', scope);
@@ -165,7 +165,7 @@ export async function pickApp(uri: vscode.Uri): Promise<Rule | undefined> {
  */
 export async function rememberApp(context: vscode.ExtensionContext, ext: string, rule: Rule): Promise<void> {
   const n = normalizeExt(ext);
-  const cfg = vscode.workspace.getConfiguration('externalOpener');
+  const cfg = vscode.workspace.getConfiguration('clickToOpenExternally');
   const autoAssociate = cfg.get<boolean>('autoAssociate', true);
   if (autoAssociate) {
     preApproveAssociations([`*.${n}`]);

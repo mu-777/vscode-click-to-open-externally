@@ -1,18 +1,18 @@
 {
-  "name": "external-opener",
-  "displayName": "External Opener",
+  "name": "click-to-open-externally",
+  "displayName": "Click to Open Externally",
   "description": "エクスプローラーで開いたファイルを、拡張子ごとに指定したデスクトップアプリで開く（リモートは一時ダウンロード＋書き戻し対応）",
   "version": "0.1.0",
   "publisher": "local",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mu-777/external-opener.git"
+    "url": "https://github.com/mu-777/vscode-click-to-open-externally.git"
   },
   "bugs": {
-    "url": "https://github.com/mu-777/external-opener/issues"
+    "url": "https://github.com/mu-777/vscode-click-to-open-externally/issues"
   },
-  "homepage": "https://github.com/mu-777/external-opener#readme",
+  "homepage": "https://github.com/mu-777/vscode-click-to-open-externally#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -29,8 +29,8 @@
   "contributes": {
     "customEditors": [
       {
-        "viewType": "externalOpener.open",
-        "displayName": "外部アプリで開く (External Opener)",
+        "viewType": "clickToOpenExternally.open",
+        "displayName": "外部アプリで開く (Click to Open Externally)",
         "selector": [
           {
             "filenamePattern": "*"
@@ -40,9 +40,9 @@
       }
     ],
     "configuration": {
-      "title": "External Opener",
+      "title": "Click to Open Externally",
       "properties": {
-        "externalOpener.apps": {
+        "clickToOpenExternally.apps": {
           "type": "object",
           "order": 1,
           "default": {},
@@ -50,13 +50,13 @@
             "type": "string",
             "default": "default"
           },
-          "markdownDescription": "拡張子ごとの起動アプリ。「項目の追加」で拡張子（例: `.xlsx`）を入力する。値は `default`（OS の既定アプリ）、実行ファイルのパス、または macOS のアプリ名（例: `Microsoft Excel`）。拡張子は大文字小文字を区別せず、先頭のドットは省略可。起動引数を指定するときは `#externalOpener.rules#` を使う。同じ拡張子が両方にあればこちらを優先する。"
+          "markdownDescription": "拡張子ごとの起動アプリ。「項目の追加」で拡張子（例: `.xlsx`）を入力する。値は `default`（OS の既定アプリ）、実行ファイルのパス、または macOS のアプリ名（例: `Microsoft Excel`）。拡張子は大文字小文字を区別せず、先頭のドットは省略可。起動引数を指定するときは `#clickToOpenExternally.rules#` を使う。同じ拡張子が両方にあればこちらを優先する。"
         },
-        "externalOpener.rules": {
+        "clickToOpenExternally.rules": {
           "type": "array",
           "order": 2,
           "default": [],
-          "markdownDescription": "起動引数を指定したいときの設定（通常は `#externalOpener.apps#` を使う）。`app` に `\"default\"` を指定すると OS の既定アプリで開く。`args` 内の `${file}` `${fileBasename}` `${fileDirname}` は置換される（省略時は `[\"${file}\"]`）。\n\n例: `{ \"extensions\": [\".docx\"], \"app\": \"C:\\\\Program Files\\\\Microsoft Office\\\\root\\\\Office16\\\\WINWORD.EXE\", \"args\": [\"/q\", \"${file}\"] }`",
+          "markdownDescription": "起動引数を指定したいときの設定（通常は `#clickToOpenExternally.apps#` を使う）。`app` に `\"default\"` を指定すると OS の既定アプリで開く。`args` 内の `${file}` `${fileBasename}` `${fileDirname}` は置換される（省略時は `[\"${file}\"]`）。\n\n例: `{ \"extensions\": [\".docx\"], \"app\": \"C:\\\\Program Files\\\\Microsoft Office\\\\root\\\\Office16\\\\WINWORD.EXE\", \"args\": [\"/q\", \"${file}\"] }`",
           "items": {
             "type": "object",
             "required": [
@@ -85,12 +85,12 @@
             }
           }
         },
-        "externalOpener.autoAssociate": {
+        "clickToOpenExternally.autoAssociate": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "`apps` と `rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示）。"
         },
-        "externalOpener.remote.mode": {
+        "clickToOpenExternally.remote.mode": {
           "type": "string",
           "enum": [
             "ask",
@@ -105,7 +105,7 @@
           "default": "ask",
           "description": "リモート（SSH / WSL / コンテナ等）上のファイルを開くときの動作。"
         },
-        "externalOpener.remote.pollIntervalSeconds": {
+        "clickToOpenExternally.remote.pollIntervalSeconds": {
           "type": "number",
           "default": 3,
           "minimum": 1,
@@ -115,103 +115,103 @@
     },
     "commands": [
       {
-        "command": "externalOpener.openExternal",
+        "command": "clickToOpenExternally.openExternal",
         "title": "外部アプリで開く",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.openWithApp",
+        "command": "clickToOpenExternally.openWithApp",
         "title": "外部アプリで開く（アプリを選択）...",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.openRemoteReadonly",
+        "command": "clickToOpenExternally.openRemoteReadonly",
         "title": "外部アプリで開く（読み取り専用）",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.openRemoteWriteBack",
+        "command": "clickToOpenExternally.openRemoteWriteBack",
         "title": "外部アプリで開く（書き戻しあり）",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.openInVSCode",
+        "command": "clickToOpenExternally.openInVSCode",
         "title": "VS Code で開く",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.uploadNow",
+        "command": "clickToOpenExternally.uploadNow",
         "title": "書き戻し中のファイルを今すぐアップロード",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.stopSession",
+        "command": "clickToOpenExternally.stopSession",
         "title": "書き戻しを停止して一時ファイルを削除",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.syncAssociations",
+        "command": "clickToOpenExternally.syncAssociations",
         "title": "editorAssociations を apps / rules に合わせて更新",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.removeAssociations",
+        "command": "clickToOpenExternally.removeAssociations",
         "title": "この拡張機能が登録した editorAssociations を削除",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.resetPrompts",
+        "command": "clickToOpenExternally.resetPrompts",
         "title": "「今後聞かない」の選択をリセット",
-        "category": "External Opener"
+        "category": "Click to Open Externally"
       }
     ],
     "menus": {
       "explorer/context": [
         {
-          "command": "externalOpener.openExternal",
+          "command": "clickToOpenExternally.openExternal",
           "when": "!explorerResourceIsFolder",
           "group": "navigation@90"
         },
         {
-          "command": "externalOpener.openWithApp",
+          "command": "clickToOpenExternally.openWithApp",
           "when": "!explorerResourceIsFolder",
           "group": "navigation@91"
         },
         {
-          "command": "externalOpener.openRemoteReadonly",
+          "command": "clickToOpenExternally.openRemoteReadonly",
           "when": "!explorerResourceIsFolder && resourceScheme != file",
           "group": "navigation@92"
         },
         {
-          "command": "externalOpener.openRemoteWriteBack",
+          "command": "clickToOpenExternally.openRemoteWriteBack",
           "when": "!explorerResourceIsFolder && resourceScheme != file",
           "group": "navigation@93"
         },
         {
-          "command": "externalOpener.openInVSCode",
+          "command": "clickToOpenExternally.openInVSCode",
           "when": "!explorerResourceIsFolder",
           "group": "navigation@94"
         }
       ],
       "commandPalette": [
         {
-          "command": "externalOpener.openExternal",
+          "command": "clickToOpenExternally.openExternal",
           "when": "false"
         },
         {
-          "command": "externalOpener.openWithApp",
+          "command": "clickToOpenExternally.openWithApp",
           "when": "false"
         },
         {
-          "command": "externalOpener.openRemoteReadonly",
+          "command": "clickToOpenExternally.openRemoteReadonly",
           "when": "false"
         },
         {
-          "command": "externalOpener.openRemoteWriteBack",
+          "command": "clickToOpenExternally.openRemoteWriteBack",
           "when": "false"
         },
         {
-          "command": "externalOpener.openInVSCode",
+          "command": "clickToOpenExternally.openInVSCode",
           "when": "false"
         }
       ]

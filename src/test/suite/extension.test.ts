@@ -161,7 +161,7 @@ suite('integration', () => {
   let warnCount = 0;
 
   suiteSetup(async () => {
-    const e = vscode.extensions.getExtension('local.external-opener')!;
+    const e = vscode.extensions.getExtension('local.click-to-open-externally')!;
     await e.activate();
     ext.hooks.launch = async (_rule, file) => {
       launched.push(file);
@@ -172,13 +172,13 @@ suite('integration', () => {
       return warnAnswer;
     };
     await vscode.workspace
-      .getConfiguration('externalOpener')
+      .getConfiguration('clickToOpenExternally')
       .update('rules', [{ extensions: ['.xyz', '.pptx'], app: 'default' }], vscode.ConfigurationTarget.Workspace);
   });
   suiteTeardown(async () => {
     (vscode.window as any).showWarningMessage = origWarn;
-    await vscode.workspace.getConfiguration('externalOpener').update('rules', undefined, vscode.ConfigurationTarget.Workspace);
-    await vscode.workspace.getConfiguration('externalOpener').update('remote.mode', undefined, vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace.getConfiguration('clickToOpenExternally').update('rules', undefined, vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace.getConfiguration('clickToOpenExternally').update('remote.mode', undefined, vscode.ConfigurationTarget.Workspace);
   });
 
   test('カスタムエディタで開くと外部起動し、タブを閉じる', async () => {
@@ -198,9 +198,9 @@ suite('integration', () => {
     try {
       // Settings 画面の apps の拡張子も登録される
       await vscode.workspace
-        .getConfiguration('externalOpener')
+        .getConfiguration('clickToOpenExternally')
         .update('apps', { '.ApP1': 'default' }, vscode.ConfigurationTarget.Workspace);
-      await vscode.commands.executeCommand('externalOpener.syncAssociations');
+      await vscode.commands.executeCommand('clickToOpenExternally.syncAssociations');
     } finally {
       (vscode.window as any).showInformationMessage = origInfo;
     }
@@ -217,16 +217,16 @@ suite('integration', () => {
     const open = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom);
     assert.strictEqual(open.length, 0);
 
-    await vscode.commands.executeCommand('externalOpener.removeAssociations');
+    await vscode.commands.executeCommand('clickToOpenExternally.removeAssociations');
     const after = vscode.workspace.getConfiguration('workbench').inspect<Record<string, string>>('editorAssociations')!.globalValue ?? {};
     assert.strictEqual(after['*.xyz'], undefined);
     // autoAssociate がオフの間に消す（削除確認のダイアログを出さない）
-    await vscode.workspace.getConfiguration('externalOpener').update('apps', undefined, vscode.ConfigurationTarget.Workspace);
-    await vscode.workspace.getConfiguration('externalOpener').update('autoAssociate', undefined, vscode.ConfigurationTarget.Global);
+    await vscode.workspace.getConfiguration('clickToOpenExternally').update('apps', undefined, vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace.getConfiguration('clickToOpenExternally').update('autoAssociate', undefined, vscode.ConfigurationTarget.Global);
   });
 
   test('右クリックで開いて「常にこのアプリで開く」→ apps と editorAssociations に確認なしで登録', async () => {
-    const cfg = () => vscode.workspace.getConfiguration('externalOpener');
+    const cfg = () => vscode.workspace.getConfiguration('clickToOpenExternally');
     await cfg().update('autoAssociate', true, vscode.ConfigurationTarget.Workspace);
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'eo-')), 'a.qqq');
     fs.writeFileSync(file, 'x');
@@ -239,11 +239,11 @@ suite('integration', () => {
     try {
       // ルールのある拡張子では聞かない
       await vscode.commands.executeCommand(
-        'externalOpener.openExternal',
+        'clickToOpenExternally.openExternal',
         vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, 'sample.xyz')
       );
       launched.length = 0;
-      await vscode.commands.executeCommand('externalOpener.openExternal', vscode.Uri.file(file));
+      await vscode.commands.executeCommand('clickToOpenExternally.openExternal', vscode.Uri.file(file));
       assert.strictEqual(launched.length, 1);
       const assoc = () =>
         vscode.workspace.getConfiguration('workbench').inspect<Record<string, string>>('editorAssociations')!
@@ -261,7 +261,7 @@ suite('integration', () => {
     } finally {
       // 後片付けで出る同期の確認ダイアログには「閉じる」で答える
       (vscode.window as any).showInformationMessage = async () => undefined;
-      await vscode.commands.executeCommand('externalOpener.removeAssociations');
+      await vscode.commands.executeCommand('clickToOpenExternally.removeAssociations');
       await cfg().update('autoAssociate', undefined, vscode.ConfigurationTarget.Workspace);
       await cfg().update('apps', undefined, vscode.ConfigurationTarget.Global);
       await cfg().update('rules', [{ extensions: ['.xyz', '.pptx'], app: 'default' }], vscode.ConfigurationTarget.Workspace);
@@ -274,7 +274,7 @@ suite('integration', () => {
   test('リモート: 読み取り専用で一時ファイルを開く', async () => {
     memfs.writeFile(vscode.Uri.parse('memfs:/ro.xyz'), Buffer.from('remote-ro'));
     launched.length = 0;
-    await vscode.commands.executeCommand('externalOpener.openRemoteReadonly', vscode.Uri.parse('memfs:/ro.xyz'));
+    await vscode.commands.executeCommand('clickToOpenExternally.openRemoteReadonly', vscode.Uri.parse('memfs:/ro.xyz'));
     assert.strictEqual(launched.length, 1);
     const local = launched[0];
     assert.strictEqual(path.basename(local), 'ro.xyz');
@@ -287,7 +287,7 @@ suite('integration', () => {
     memfs.writeFile(uri, Buffer.from('v1'));
     launched.length = 0;
     warnCount = 0;
-    await vscode.commands.executeCommand('externalOpener.openRemoteWriteBack', uri);
+    await vscode.commands.executeCommand('clickToOpenExternally.openRemoteWriteBack', uri);
     const local = launched[0];
     assert.strictEqual(fs.readFileSync(local, 'utf8'), 'v1');
 
@@ -328,7 +328,7 @@ suite('integration', () => {
 
   test('リモート: 未送信の変更がある状態で再度開くと確認する', async () => {
     const uri = vscode.Uri.parse('memfs:/doc.pptx');
-    await vscode.workspace.getConfiguration('externalOpener').update('remote.mode', 'writeBack', vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace.getConfiguration('clickToOpenExternally').update('remote.mode', 'writeBack', vscode.ConfigurationTarget.Workspace);
     warnAnswer = '__never__'; // 書き戻しの競合確認は出させない
     memfs.writeFile(uri, Buffer.from('other-again'));
     const local = launched[0];
@@ -336,7 +336,7 @@ suite('integration', () => {
     warnAnswer = 'ローカルの版を開く';
     fs.writeFileSync(local, 'unsent');
     launched.length = 0;
-    await vscode.commands.executeCommand('externalOpener.openExternal', uri);
+    await vscode.commands.executeCommand('clickToOpenExternally.openExternal', uri);
     assert.strictEqual(launched.length, 1);
     assert.strictEqual(fs.readFileSync(launched[0], 'utf8'), 'unsent');
   });
