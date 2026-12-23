@@ -3,7 +3,7 @@
   "displayName": "Click to Open Externally",
   "description": "エクスプローラーで開いたファイルを、拡張子ごとに指定したデスクトップアプリで開く（リモートは一時ダウンロード＋書き戻し対応）",
   "version": "0.1.0",
-  "publisher": "local",
+  "publisher": "mu-777",
   "license": "MIT",
   "repository": {
     "type": "git",

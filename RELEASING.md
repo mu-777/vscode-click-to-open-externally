@@ -13,8 +13,8 @@
 
 ## 初回の準備（1 回だけ）
 
-1. https://marketplace.visualstudio.com/manage でパブリッシャーを作る
-2. `package.json` の `"publisher": "local"` を、作ったパブリッシャー ID に変える
+1. https://marketplace.visualstudio.com/manage でパブリッシャーを作る（`mu-777` で作成済み）
+2. `package.json` の `publisher` をパブリッシャー ID にする（`mu-777` に設定済み）
 3. 同じ管理画面でパブリッシャーを開き、**Trusted Publishing → Create** で次のポリシーを作る
 
    | 項目 | 値 |
@@ -27,7 +27,7 @@
 
    非公開リポジトリの場合、ポリシーは作ってから 48 時間以内に 1 度使わないと失効する（失効しても再度有効にできる）。
 
-4. 2 の変更を main にマージすると、そのまま `0.1.0` が公開される
+4. main にマージすると、そのまま `0.1.0` が公開される。3 のポリシーを作る前にマージすると、公開は認証エラーになる
 
 ## リリース
 

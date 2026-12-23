@@ -161,7 +161,7 @@ suite('integration', () => {
   let warnCount = 0;
 
   suiteSetup(async () => {
-    const e = vscode.extensions.getExtension('local.click-to-open-externally')!;
+    const e = vscode.extensions.getExtension('mu-777.click-to-open-externally')!;
     await e.activate();
     ext.hooks.launch = async (_rule, file) => {
       launched.push(file);
