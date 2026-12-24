@@ -1,6 +1,8 @@
 # Click to Open Externally
 
-**Click a file in the VS Code Explorer, and it opens in the desktop app you want.** Excel for `.xlsx`, PowerPoint for `.pptx`, your image viewer for `.png`: you choose the app for each extension.
+**Click a file in the VS Code Explorer. It opens in your favorite desktop app.**
+
+Excel for `.xlsx`, PowerPoint for `.pptx`, your image viewer for `.png`. Pick an app for each file type, then click to open.
 
 ![Right-click a spreadsheet, choose "Always Open with This App", and from then on a click opens it in the app](images/demo.gif)
 

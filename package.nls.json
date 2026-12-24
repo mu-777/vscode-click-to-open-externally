@@ -1,5 +1,5 @@
 {
-  "description": "Click a file in the Explorer to open it in the desktop app you choose for its extension: Excel, PowerPoint, and more. Works with SSH, WSL, and Dev Containers.",
+  "description": "Click a file in the Explorer to open it in your favorite desktop app: Excel, PowerPoint, and more. Pick an app for each file type. Works with SSH, WSL, and Dev Containers.",
   "editor.displayName": "External App (Click to Open Externally)",
   "config.apps": "The app for each file extension. Select **Add Item** and enter an extension (e.g. `.xlsx`). The value is `default` (the OS default app), the path to an executable, or a macOS app name (e.g. `Microsoft Excel`). Extensions are case-insensitive and the leading dot is optional. To pass launch arguments, use `#clickToOpenExternally.rules#` instead. If an extension is in both, this setting wins.",
   "config.rules": "Apps that need launch arguments (otherwise use `#clickToOpenExternally.apps#`). Set `app` to `\"default\"` to use the OS default app. `${file}`, `${fileBasename}` and `${fileDirname}` in `args` are replaced (default: `[\"${file}\"]`).\n\nExample: `{ \"extensions\": [\".docx\"], \"app\": \"C:\\\\Program Files\\\\Microsoft Office\\\\root\\\\Office16\\\\WINWORD.EXE\", \"args\": [\"/q\", \"${file}\"] }`",
