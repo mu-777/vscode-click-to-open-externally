@@ -10,3 +10,7 @@ node_modules/**
 **/*.map
 tsconfig.json
 .gitignore
+README.ja.md
+images/demo*.gif
+images/icon.svg
+demo/**

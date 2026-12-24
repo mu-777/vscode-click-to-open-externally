@@ -111,25 +111,25 @@ async function doSync(context: vscode.ExtensionContext, interactive: boolean): P
   if (plan.add.length === 0 && plan.overwrite.length === 0 && plan.remove.length === 0) {
     await context.globalState.update(MANAGED_KEY, newManaged);
     if (interactive) {
-      vscode.window.showInformationMessage('editorAssociations は apps / rules と一致しています。');
+      vscode.window.showInformationMessage(vscode.l10n.t('editorAssociations already matches apps / rules.'));
     }
     return;
   }
 
   const lines: string[] = [];
   if (plan.add.length) {
-    lines.push(`追加: ${plan.add.join(', ')}`);
+    lines.push(vscode.l10n.t('Add: {0}', plan.add.join(', ')));
   }
   if (plan.overwrite.length) {
-    lines.push(`上書き: ${plan.overwrite.map((o) => `${o.pattern}（現在 ${o.current}）`).join(', ')}`);
+    lines.push(vscode.l10n.t('Overwrite: {0}', plan.overwrite.map((o) => vscode.l10n.t('{0} (currently {1})', o.pattern, o.current)).join(', ')));
   }
   if (plan.remove.length) {
-    lines.push(`削除: ${plan.remove.join(', ')}`);
+    lines.push(vscode.l10n.t('Remove: {0}', plan.remove.join(', ')));
   }
-  const APPLY = '適用';
-  const DISABLE = '自動同期をオフ';
+  const APPLY = vscode.l10n.t('Apply');
+  const DISABLE = vscode.l10n.t('Turn Off Auto Sync');
   const choice = await vscode.window.showInformationMessage(
-    'Click to Open Externally: ユーザー設定 workbench.editorAssociations を更新します。',
+    vscode.l10n.t('Click to Open Externally will update workbench.editorAssociations in your user settings.'),
     { modal: true, detail: lines.join('\n') },
     APPLY,
     DISABLE
@@ -146,7 +146,7 @@ export async function removeAssociations(context: vscode.ExtensionContext): Prom
   const managed = context.globalState.get<string[]>(MANAGED_KEY, []);
   const plan = planAssociations(readGlobalAssociations(), managed, []);
   if (plan.remove.length === 0) {
-    vscode.window.showInformationMessage('削除対象の関連付けはありません。');
+    vscode.window.showInformationMessage(vscode.l10n.t('There are no associations to remove.'));
     return;
   }
   await writeAssociations(context, plan.next, []);
@@ -155,6 +155,6 @@ export async function removeAssociations(context: vscode.ExtensionContext): Prom
     await cfg.update('autoAssociate', false, vscode.ConfigurationTarget.Global);
   }
   vscode.window.showInformationMessage(
-    `関連付けを ${plan.remove.length} 件削除しました（自動同期はオフにしました）。`
+    vscode.l10n.t('Associations removed: {0}. Auto sync has been turned off.', plan.remove.length)
   );
 }

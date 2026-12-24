@@ -147,6 +147,31 @@ suite('unit', () => {
     ]);
   });
 
+  test('翻訳: 日本語の訳し漏れと使われていない訳がない', () => {
+    const root = path.resolve(__dirname, '../../../');
+    const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
+    // l10n.t の第 1 引数は必ず文字列リテラルで書く（変数やテンプレートだと翻訳を引けない）
+    const used = new Set<string>();
+    for (const f of fs.readdirSync(path.join(root, 'src')).filter((n) => n.endsWith('.ts'))) {
+      const src = read(`src/${f}`);
+      const calls = src.split('l10n.t(').length - 1;
+      const literals = [...src.matchAll(/l10n\.t\(\s*('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")/g)].map((m) => m[1]);
+      assert.strictEqual(literals.length, calls, `${f}: 文字列リテラルでない l10n.t がある`);
+      literals.forEach((l) => used.add(l.startsWith('"') ? JSON.parse(l) : l.slice(1, -1)));
+    }
+    const bundle = JSON.parse(read('l10n/bundle.l10n.ja.json')) as Record<string, string>;
+    assert.deepStrictEqual(Object.keys(bundle).sort(), [...used].sort());
+    const holes = (s: string) => (s.match(/\{\d+\}/g) ?? []).sort().join();
+    for (const [en, ja] of Object.entries(bundle)) {
+      assert.strictEqual(holes(ja), holes(en), `{0} などの過不足: ${en}`);
+    }
+
+    const keys = [...new Set([...read('package.json').matchAll(/"%([\w.]+)%"/g)].map((m) => m[1]))].sort();
+    assert.ok(keys.length > 0);
+    assert.deepStrictEqual(Object.keys(JSON.parse(read('package.nls.json'))).sort(), keys);
+    assert.deepStrictEqual(Object.keys(JSON.parse(read('package.nls.ja.json'))).sort(), keys);
+  });
+
   test('conflictCopyUri', () => {
     const u = conflictCopyUri(vscode.Uri.parse('memfs:/dir/a.pptx'), new Date(2026, 0, 2, 3, 4, 5));
     assert.strictEqual(u.path, '/dir/a (local 20260102-030405).pptx');
@@ -194,7 +219,7 @@ suite('integration', () => {
 
   test('editorAssociations 自動登録 → 通常の open（ダブルクリック相当）で外部起動', async () => {
     const origInfo = vscode.window.showInformationMessage;
-    (vscode.window as any).showInformationMessage = async () => '適用';
+    (vscode.window as any).showInformationMessage = async () => 'Apply';
     try {
       // Settings 画面の apps の拡張子も登録される
       await vscode.workspace
@@ -234,7 +259,7 @@ suite('integration', () => {
     const origInfo = vscode.window.showInformationMessage;
     (vscode.window as any).showInformationMessage = async (msg: string) => {
       messages.push(msg);
-      return msg.startsWith('今後 .qqq') ? '常にこのアプリで開く' : undefined;
+      return msg.startsWith('Open .qqq') ? 'Always Open with This App' : undefined;
     };
     try {
       // ルールのある拡張子では聞かない
@@ -253,10 +278,10 @@ suite('integration', () => {
       assert.strictEqual(cfg().inspect<Record<string, string>>('apps')!.globalValue!['.qqq'], 'default');
       const rules = cfg().inspect<{ extensions: string[]; app: string }[]>('rules')!.workspaceValue!;
       assert.ok(!rules.some((r) => r.extensions.includes('.qqq')));
-      // 「今後…」は .qqq だけ。.qqq の関連付けは確認ダイアログに含めない
+      // 記憶するかの確認は .qqq だけ。.qqq の関連付けは確認ダイアログに含めない
       assert.deepStrictEqual(
-        messages.filter((m) => m.startsWith('今後')),
-        ['今後 .qqq のファイルは OS の既定アプリ で開きますか？']
+        messages.filter((m) => m.startsWith('Open .')),
+        ['Open .qqq files with "OS default app" from now on?']
       );
     } finally {
       // 後片付けで出る同期の確認ダイアログには「閉じる」で答える
@@ -304,7 +329,7 @@ suite('integration', () => {
     memfs.writeFile(uri, Buffer.from('other-user'));
     const local = launched[0];
     warnCount = 0;
-    warnAnswer = '別名でリモートに保存';
+    warnAnswer = 'Save as a Copy on the Remote';
     fs.writeFileSync(local, 'v3-local');
     await waitFor(() => [...memfs.files.keys()].some((k) => k.startsWith('/doc (local ')));
     assert.strictEqual(warnCount, 1);
@@ -321,7 +346,7 @@ suite('integration', () => {
     assert.strictEqual(memfs.text('/doc.pptx'), 'other-user');
 
     // 上書きを選ぶと上書き
-    warnAnswer = '上書きする';
+    warnAnswer = 'Overwrite';
     fs.writeFileSync(local, 'v5-local');
     await waitFor(() => memfs.text('/doc.pptx') === 'v5-local');
   });
@@ -333,7 +358,7 @@ suite('integration', () => {
     memfs.writeFile(uri, Buffer.from('other-again'));
     const local = launched[0];
     // 監視より先に再オープン（未送信状態を作る）
-    warnAnswer = 'ローカルの版を開く';
+    warnAnswer = 'Open Local Copy';
     fs.writeFileSync(local, 'unsent');
     launched.length = 0;
     await vscode.commands.executeCommand('clickToOpenExternally.openExternal', uri);

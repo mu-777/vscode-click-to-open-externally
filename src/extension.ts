@@ -34,7 +34,7 @@ export async function openExternally(uri: vscode.Uri, forcedMode?: RemoteMode, r
       localPath = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Window,
-          title: `${path.posix.basename(uri.path)} をダウンロード中`,
+          title: vscode.l10n.t('Downloading {0}', path.posix.basename(uri.path)),
         },
         () => remote.prepare(uri, forcedMode)
       );
@@ -45,9 +45,9 @@ export async function openExternally(uri: vscode.Uri, forcedMode?: RemoteMode, r
     await hooks.launch(rule ?? findRule(localPath), localPath);
     return true;
   } catch (e) {
-    const FALLBACK = 'VS Code で開く';
+    const FALLBACK = vscode.l10n.t('Open in VS Code');
     const c = await vscode.window.showErrorMessage(
-      `外部アプリで開けませんでした: ${(e as Error).message}`,
+      vscode.l10n.t('Could not open the file in an external app: {0}', (e as Error).message),
       FALLBACK
     );
     if (c === FALLBACK) {
@@ -94,9 +94,10 @@ class ExternalEditorProvider implements vscode.CustomReadonlyEditorProvider {
     panel: vscode.WebviewPanel
   ): Promise<void> {
     const name = path.posix.basename(document.uri.path);
-    panel.webview.html = `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:1em">${name
+    const message = vscode.l10n.t('Opening {0} in an external app…', name);
+    panel.webview.html = `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:1em">${message
       .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')} を外部アプリで開いています…</body></html>`;
+      .replace(/</g, '&lt;')}</body></html>`;
     const uri = document.uri;
     // タブを先に閉じる（ダウンロードやダイアログの間も残さない）
     void closeOwnTab(uri);
@@ -176,12 +177,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('clickToOpenExternally.uploadNow', async () => {
       const list = remote.writeBackSessions();
       if (list.length === 0) {
-        vscode.window.showInformationMessage('書き戻し中のファイルはありません。');
+        vscode.window.showInformationMessage(vscode.l10n.t('No files are being written back.'));
         return;
       }
       const pick = await vscode.window.showQuickPick(
         list.map((r) => ({ label: path.basename(r.localPath), description: r.remoteUri, key: r.remoteUri })),
-        { placeHolder: 'アップロードするファイル' }
+        { placeHolder: vscode.l10n.t('Select a file to upload') }
       );
       if (pick) {
         await remote.uploadNow(pick.key);
@@ -190,16 +191,16 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('clickToOpenExternally.stopSession', async () => {
       const list = remote.allSessions();
       if (list.length === 0) {
-        vscode.window.showInformationMessage('一時ファイルはありません。');
+        vscode.window.showInformationMessage(vscode.l10n.t('There are no temporary files.'));
         return;
       }
       const pick = await vscode.window.showQuickPick(
         list.map((r) => ({
           label: path.basename(r.localPath),
-          description: `${r.mode === 'writeBack' ? '書き戻し' : '読み取り専用'} — ${r.remoteUri}`,
+          description: `${r.mode === 'writeBack' ? vscode.l10n.t('Write back') : vscode.l10n.t('Read-only')} — ${r.remoteUri}`,
           key: r.remoteUri,
         })),
-        { placeHolder: '停止して一時ファイルを削除するファイル（未送信の変更は失われます）' }
+        { placeHolder: vscode.l10n.t('Select a file to stop and delete its temporary copy (changes not yet uploaded will be lost)') }
       );
       if (pick) {
         await remote.stop(pick.key);
@@ -210,7 +211,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('clickToOpenExternally.removeAssociations', () => removeAssociations(context)),
     vscode.commands.registerCommand('clickToOpenExternally.resetPrompts', async () => {
       const n = (await remote.resetChoices()) + (await resetNoAsk(context));
-      vscode.window.showInformationMessage(`「今後聞かない」の選択を ${n} 件リセットしました。`);
+      vscode.window.showInformationMessage(vscode.l10n.t("\"Don't ask again\" choices reset: {0}", n));
     }),
 
     vscode.workspace.onDidChangeConfiguration((e) => {

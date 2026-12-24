@@ -6,7 +6,7 @@ async function main(): Promise<void> {
   await runTests({
     extensionDevelopmentPath: root,
     extensionTestsPath: path.resolve(__dirname, './suite/index'),
-    launchArgs: [path.join(root, 'test-fixtures', 'ws'), '--disable-extensions', '--disable-workspace-trust'],
+    launchArgs: [path.join(root, 'test-fixtures', 'ws'), '--disable-extensions', '--locale=en', '--disable-workspace-trust'],
   });
 }
 

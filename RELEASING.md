@@ -40,6 +40,14 @@
 
 公開の前に Windows でテストを走らせ、失敗したら公開しない。直したコミットを main に push すれば、上げたバージョンのまま公開し直す。
 
+## 説明ページと表示文言
+
+- Marketplace のページは `README.md`（英語）、`package.json` の `icon`、`CHANGELOG.md` から作られる。直したら、バージョンを上げて公開すると反映される。日本語版の説明は `README.ja.md`
+- バージョンを上げるときは `CHANGELOG.md` に変更点を書く
+- 画面の文言は英語が基準。`package.json` の文言は `package.nls.json`（英語）と `package.nls.ja.json`（日本語）、ソース内の文言は `vscode.l10n.t('...')` と `l10n/bundle.l10n.ja.json` に書く。訳し漏れは `npm test` で失敗する
+- デモ GIF は Actions タブ → Demo GIF → Run workflow で録り直せる。できた `demo-gif` を `images/` に置く
+- アイコンの元データは `images/icon.svg`。直したら 256×256 の `images/icon.png` に書き出す
+
 ## うまくいかないとき
 
 | 症状 | 対処 |

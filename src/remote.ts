@@ -162,14 +162,14 @@ class Session {
       if (!force) {
         this.schedule();
       } else {
-        vscode.window.showErrorMessage(`ローカルファイルを読めません: ${(e as Error).message}`);
+        vscode.window.showErrorMessage(vscode.l10n.t('Cannot read the local file: {0}', (e as Error).message));
       }
       return;
     }
     const localHash = sha256(local);
     if (localHash === this.rec.localHashAtSync) {
       if (force) {
-        vscode.window.showInformationMessage(`${path.basename(this.rec.localPath)}: 変更はありません。`);
+        vscode.window.showInformationMessage(vscode.l10n.t('{0}: no changes.', path.basename(this.rec.localPath)));
       }
       return;
     }
@@ -191,7 +191,7 @@ class Session {
         remoteGone = true;
       } else {
         vscode.window.showErrorMessage(
-          `${name}: リモートを確認できないため書き戻しを保留しました（${(e as Error).message}）。「今すぐアップロード」で再試行できます。`
+          vscode.l10n.t('{0}: write-back is on hold because the remote file could not be checked ({1}). Run "Upload Local Changes Now" to retry.', name, (e as Error).message)
         );
         return;
       }
@@ -199,23 +199,24 @@ class Session {
 
     let target = uri;
     if (conflict || remoteGone) {
-      const OVERWRITE = '上書きする';
-      const SAVE_AS = '別名でリモートに保存';
+      const OVERWRITE = vscode.l10n.t('Overwrite');
+      const SAVE_AS = vscode.l10n.t('Save as a Copy on the Remote');
+      const RECREATE = vscode.l10n.t('Recreate');
       const msg = remoteGone
-        ? `${name}: リモートのファイルが削除または移動されています。`
-        : `${name}: 開いた後にリモートのファイルが他で変更されています。上書きすると、その変更は失われます。`;
+        ? vscode.l10n.t('{0}: the remote file has been deleted or moved.', name)
+        : vscode.l10n.t('{0}: the remote file was changed by someone else after you opened it. Overwriting it will discard those changes.', name);
       const choice = await vscode.window.showWarningMessage(
         msg,
         {
           modal: true,
-          detail: `キャンセルした場合、変更はローカル（${this.rec.localPath}）にのみ残り、次回保存時に再確認します。`,
+          detail: vscode.l10n.t('If you cancel, your changes stay only in the local copy ({0}), and you will be asked again the next time you save.', this.rec.localPath),
         },
-        remoteGone ? '再作成する' : OVERWRITE,
+        remoteGone ? RECREATE : OVERWRITE,
         SAVE_AS
       );
       if (choice === SAVE_AS) {
         target = conflictCopyUri(uri);
-      } else if (choice !== OVERWRITE && choice !== '再作成する') {
+      } else if (choice !== OVERWRITE && choice !== RECREATE) {
         // 中止: この内容では再確認しない
         this.rec.localHashAtSync = localHash;
         await this.mgr.persist();
@@ -226,7 +227,7 @@ class Session {
     try {
       await vscode.workspace.fs.writeFile(target, local);
     } catch (e) {
-      vscode.window.showErrorMessage(`${name}: 書き戻しに失敗しました（${(e as Error).message}）。`);
+      vscode.window.showErrorMessage(vscode.l10n.t('{0}: write-back failed ({1}).', name, (e as Error).message));
       return;
     }
 
@@ -236,10 +237,10 @@ class Session {
       this.rec.baseMtime = st.mtime;
       this.rec.baseSize = st.size;
       this.rec.baseHash = localHash;
-      vscode.window.setStatusBarMessage(`$(cloud-upload) ${name} を書き戻しました`, 4000);
+      vscode.window.setStatusBarMessage(`$(cloud-upload) ${vscode.l10n.t('Wrote back {0}', name)}`, 4000);
     } else {
       vscode.window.showInformationMessage(
-        `${path.posix.basename(target.path)} としてリモートに保存しました。元のファイルは変更していません。`
+        vscode.l10n.t('Saved to the remote as {0}. The original file was not changed.', path.posix.basename(target.path))
       );
     }
     await this.mgr.persist();
@@ -286,11 +287,11 @@ export class RemoteSessionManager implements vscode.Disposable {
     const existing = this.sessions.get(key);
 
     if (existing && (await existing.hasUnsentChanges())) {
-      const USE_LOCAL = 'ローカルの版を開く';
-      const UPLOAD = '書き戻してから開く';
-      const DISCARD = '破棄してリモートから取り直す';
+      const USE_LOCAL = vscode.l10n.t('Open Local Copy');
+      const UPLOAD = vscode.l10n.t('Write Back, Then Open');
+      const DISCARD = vscode.l10n.t('Discard and Download Again');
       const c = await vscode.window.showWarningMessage(
-        `${path.posix.basename(uri.path)}: リモートに書き戻していない変更がローカルにあります。`,
+        vscode.l10n.t('{0}: the local copy has changes that have not been written back to the remote.', path.posix.basename(uri.path)),
         { modal: true },
         USE_LOCAL,
         UPLOAD,
@@ -331,7 +332,7 @@ export class RemoteSessionManager implements vscode.Disposable {
         }
       } catch {
         throw new Error(
-          `一時ファイルを更新できません（アプリで開いたままの可能性があります）: ${(e as Error).message}`
+          vscode.l10n.t('Cannot update the temporary file (it may still be open in an app): {0}', (e as Error).message)
         );
       }
     }
@@ -371,31 +372,31 @@ export class RemoteSessionManager implements vscode.Disposable {
     type Item = vscode.QuickPickItem & { mode: RemoteMode; remember: boolean };
     const items: Item[] = [
       {
-        label: '$(lock) 読み取り専用で開く',
-        description: '一時コピーを読み取り専用で開く。リモートは変更しない',
+        label: `$(lock) ${vscode.l10n.t('Open read-only')}`,
+        description: vscode.l10n.t('Opens a read-only temporary copy. The remote file is not changed.'),
         mode: 'readonly',
         remember: false,
       },
       {
-        label: '$(sync) 編集して書き戻す',
-        description: '保存するとリモートへ上書き。他で変更されていた場合のみ警告',
+        label: `$(sync) ${vscode.l10n.t('Edit and write back')}`,
+        description: vscode.l10n.t('Saving overwrites the remote file. You are warned only if someone else has changed it.'),
         mode: 'writeBack',
         remember: false,
       },
       {
-        label: '$(lock) 読み取り専用（このファイルは今後聞かない）',
+        label: `$(lock) ${vscode.l10n.t("Read-only (don't ask again for this file)")}`,
         mode: 'readonly',
         remember: true,
       },
       {
-        label: '$(sync) 書き戻し（このファイルは今後聞かない）',
+        label: `$(sync) ${vscode.l10n.t("Write back (don't ask again for this file)")}`,
         mode: 'writeBack',
         remember: true,
       },
     ];
     const pick = await vscode.window.showQuickPick(items, {
-      title: `${path.posix.basename(uri.path)} はリモート上のファイルです`,
-      placeHolder: '開き方を選択（Esc でキャンセル）',
+      title: vscode.l10n.t('{0} is a remote file', path.posix.basename(uri.path)),
+      placeHolder: vscode.l10n.t('Select how to open it (Esc to cancel)'),
     });
     if (!pick) {
       return undefined;
@@ -450,11 +451,11 @@ export class RemoteSessionManager implements vscode.Disposable {
 
     for (const s of pending) {
       const name = path.posix.basename(s.uri.path);
-      const UPLOAD = '書き戻す';
-      const OPEN = 'ローカルの版を開く場所を表示';
-      const DISCARD = '破棄';
+      const UPLOAD = vscode.l10n.t('Write Back');
+      const OPEN = vscode.l10n.t('Show Local Copy in Folder');
+      const DISCARD = vscode.l10n.t('Discard');
       const c = await vscode.window.showWarningMessage(
-        `${name}: 前回リモートに書き戻していない変更があります。`,
+        vscode.l10n.t('{0}: there are changes from last time that have not been written back to the remote.', name),
         UPLOAD,
         OPEN,
         DISCARD
@@ -493,7 +494,7 @@ export class RemoteSessionManager implements vscode.Disposable {
     await fs.promises
       .rm(path.dirname(s.rec.localPath), { recursive: true, force: true })
       .catch((e) =>
-        vscode.window.showWarningMessage(`一時ファイルを削除できませんでした: ${(e as Error).message}`)
+        vscode.window.showWarningMessage(vscode.l10n.t('Could not delete the temporary file: {0}', (e as Error).message))
       );
     this.sessions.delete(key);
     await this.persist();

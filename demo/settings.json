@@ -1,0 +1,23 @@
+{
+  "chat.disableAIFeatures": true,
+  "explorer.openEditors.visible": 0,
+  "files.exclude": { "**/.~lock.*": true },
+  "extensions.ignoreRecommendations": true,
+  "git.enabled": false,
+  "git.openRepositoryInParentFolders": "never",
+  "outline.icons": false,
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "none",
+  "update.showReleaseNotes": false,
+  "window.commandCenter": false,
+  "window.menuStyle": "custom",
+  "window.titleBarStyle": "custom",
+  "window.restoreWindows": "none",
+  "window.zoomLevel": 0.5,
+  "workbench.colorTheme": "Default Dark Modern",
+  "workbench.hover.delay": 10000,
+  "workbench.layoutControl.enabled": false,
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "workbench.startupEditor": "none",
+  "workbench.tips.enabled": false
+}

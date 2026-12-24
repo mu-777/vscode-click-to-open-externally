@@ -21,7 +21,7 @@ export function sameLaunch(a: Rule, b: Rule): boolean {
 
 export function appLabel(r: Rule): string {
   const app = r.app.trim();
-  return app.toLowerCase() === 'default' ? 'OS の既定アプリ' : app.split(/[\\/]/).pop() || app;
+  return app.toLowerCase() === 'default' ? vscode.l10n.t('OS default app') : app.split(/[\\/]/).pop() || app;
 }
 
 function isRuleLike(item: unknown): item is Rule {
@@ -124,15 +124,15 @@ export async function pickApp(uri: vscode.Uri): Promise<Rule | undefined> {
     const desc = app.toLowerCase() === 'default' ? '' : app;
     items.push({ label: appLabel(r), description: [note, desc].filter(Boolean).join(' — '), rule: r });
   };
-  add(current, current.extensions.length > 0 ? '現在の設定' : undefined);
+  add(current, current.extensions.length > 0 ? vscode.l10n.t('Current setting') : undefined);
   add({ extensions: [], app: 'default' });
   for (const r of getRules()) {
     add(r);
   }
-  items.push({ label: '$(folder-opened) 参照...', browse: true });
+  items.push({ label: `$(folder-opened) ${vscode.l10n.t('Browse...')}`, browse: true });
 
   const pick = await vscode.window.showQuickPick(items, {
-    placeHolder: `${path.posix.basename(uri.path)} を開くアプリ`,
+    placeHolder: vscode.l10n.t('Select an app to open {0}', path.posix.basename(uri.path)),
   });
   if (!pick) {
     return undefined;
@@ -146,14 +146,14 @@ export async function pickApp(uri: vscode.Uri): Promise<Rule | undefined> {
     canSelectFiles: true,
     canSelectFolders: false,
     canSelectMany: false,
-    openLabel: 'このアプリで開く',
+    openLabel: vscode.l10n.t('Open with This App'),
     defaultUri:
       platform === 'darwin'
         ? vscode.Uri.file('/Applications')
         : platform === 'win32'
           ? vscode.Uri.file(process.env.ProgramFiles ?? 'C:\\Program Files')
           : undefined,
-    filters: platform === 'win32' ? { アプリ: ['exe', 'bat', 'cmd'], すべて: ['*'] } : undefined,
+    filters: platform === 'win32' ? { [vscode.l10n.t('Apps')]: ['exe', 'bat', 'cmd'], [vscode.l10n.t('All files')]: ['*'] } : undefined,
   });
   return picked?.[0] ? { extensions: [], app: picked[0].fsPath } : undefined;
 }
@@ -187,7 +187,7 @@ export async function rememberApp(context: vscode.ExtensionContext, ext: string,
     await syncAssociations(context);
   } else {
     vscode.window.showInformationMessage(
-      `.${n} を ${appLabel(rule)} で開くよう設定に追加しました。autoAssociate がオフのため、クリックで開いたときの関連付けは登録していません。`
+      vscode.l10n.t('Added a setting to open .{0} files with "{1}". Because autoAssociate is off, clicking a file will not open it in the app.', n, appLabel(rule))
     );
   }
 }
@@ -215,10 +215,10 @@ export async function offerRemember(
   if (allowNoAsk && noAsk.includes(ext)) {
     return;
   }
-  const ALWAYS = '常にこのアプリで開く';
-  const NO_ASK = 'この拡張子は聞かない';
+  const ALWAYS = vscode.l10n.t('Always Open with This App');
+  const NO_ASK = vscode.l10n.t("Don't Ask for This File Type");
   const choice = await vscode.window.showInformationMessage(
-    `今後 .${ext} のファイルは ${appLabel(rule)} で開きますか？`,
+    vscode.l10n.t('Open .{0} files with "{1}" from now on?', ext, appLabel(rule)),
     ALWAYS,
     ...(allowNoAsk ? [NO_ASK] : [])
   );
