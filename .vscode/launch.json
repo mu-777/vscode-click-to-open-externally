@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Extension",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        // 普段のユーザー設定を書き換えないよう、別のユーザーデータで起動する
+        "--user-data-dir=${workspaceFolder}/.vscode-test/dev-user",
+        "${workspaceFolder}/test-fixtures/ws"
+      ],
+      "outFiles": ["${workspaceFolder}/out/**/*.js"],
+      "preLaunchTask": "watch"
+    }
+  ]
+}

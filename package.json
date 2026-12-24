@@ -1,28 +1,52 @@
 {
-  "name": "external-opener",
-  "displayName": "External Opener",
-  "description": "エクスプローラーで開いたファイルを、拡張子ごとに指定したデスクトップアプリで開く（リモートは一時ダウンロード＋書き戻し対応）",
+  "name": "click-to-open-externally",
+  "displayName": "Click to Open Externally",
+  "description": "%description%",
   "version": "0.1.0",
-  "publisher": "local",
+  "publisher": "mu-777",
   "license": "MIT",
+  "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mu-777/vscode-click-to-open-externally.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mu-777/vscode-click-to-open-externally/issues"
+  },
+  "homepage": "https://github.com/mu-777/vscode-click-to-open-externally#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "Other"
   ],
+  "keywords": [
+    "open",
+    "external",
+    "default app",
+    "open with",
+    "excel",
+    "powerpoint",
+    "word",
+    "office",
+    "pdf",
+    "image",
+    "remote-ssh",
+    "wsl"
+  ],
   "extensionKind": [
     "ui"
   ],
   "main": "./out/extension.js",
+  "l10n": "./l10n",
   "activationEvents": [
     "onStartupFinished"
   ],
   "contributes": {
     "customEditors": [
       {
-        "viewType": "externalOpener.open",
-        "displayName": "外部アプリで開く (External Opener)",
+        "viewType": "clickToOpenExternally.open",
+        "displayName": "%editor.displayName%",
         "selector": [
           {
             "filenamePattern": "*"
@@ -32,12 +56,23 @@
       }
     ],
     "configuration": {
-      "title": "External Opener",
+      "title": "Click to Open Externally",
       "properties": {
-        "externalOpener.rules": {
+        "clickToOpenExternally.apps": {
+          "type": "object",
+          "order": 1,
+          "default": {},
+          "additionalProperties": {
+            "type": "string",
+            "default": "default"
+          },
+          "markdownDescription": "%config.apps%"
+        },
+        "clickToOpenExternally.rules": {
           "type": "array",
+          "order": 2,
           "default": [],
-          "markdownDescription": "拡張子と起動アプリの対応。`app` に `\"default\"` を指定すると OS の既定アプリで開く。`args` 内の `${file}` `${fileBasename}` `${fileDirname}` は置換される（省略時は `[\"${file}\"]`）。\n\n例: `{ \"extensions\": [\".xlsx\"], \"app\": \"C:\\\\Program Files\\\\Microsoft Office\\\\root\\\\Office16\\\\EXCEL.EXE\" }`",
+          "markdownDescription": "%config.rules%",
           "items": {
             "type": "object",
             "required": [
@@ -50,28 +85,28 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "対象拡張子（例: \".png\"）。先頭のドットは省略可。大文字小文字は区別しない。"
+                "description": "%config.rules.extensions%"
               },
               "app": {
                 "type": "string",
-                "description": "\"default\"（OS 既定アプリ）、実行ファイルのパス、または macOS のアプリ名（例: \"Microsoft Excel\"）。"
+                "description": "%config.rules.app%"
               },
               "args": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 },
-                "description": "起動引数。省略時は [\"${file}\"]。"
+                "description": "%config.rules.args%"
               }
             }
           }
         },
-        "externalOpener.autoAssociate": {
+        "clickToOpenExternally.autoAssociate": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "`rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示）。"
+          "markdownDescription": "%config.autoAssociate%"
         },
-        "externalOpener.remote.mode": {
+        "clickToOpenExternally.remote.mode": {
           "type": "string",
           "enum": [
             "ask",
@@ -79,112 +114,127 @@
             "writeBack"
           ],
           "enumDescriptions": [
-            "開くたびに 読み取り専用 / 書き戻し を選ぶ（ファイルごとに「今後聞かない」を選べる）",
-            "常に読み取り専用（一時ファイルに読み取り専用属性を付ける）",
-            "常に書き戻しあり（保存を検知してリモートへアップロード。他者の変更がある場合のみ警告）"
+            "%config.remote.mode.ask%",
+            "%config.remote.mode.readonly%",
+            "%config.remote.mode.writeBack%"
           ],
           "default": "ask",
-          "description": "リモート（SSH / WSL / コンテナ等）上のファイルを開くときの動作。"
+          "description": "%config.remote.mode%"
         },
-        "externalOpener.remote.pollIntervalSeconds": {
+        "clickToOpenExternally.remote.pollIntervalSeconds": {
           "type": "number",
           "default": 3,
           "minimum": 1,
-          "description": "書き戻しモードで、ローカルの一時ファイルの変更を確認する間隔（秒）。ファイル監視の取りこぼし対策。"
+          "description": "%config.remote.pollIntervalSeconds%"
         }
       }
     },
     "commands": [
       {
-        "command": "externalOpener.openExternal",
-        "title": "外部アプリで開く",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.openExternal",
+        "title": "%command.openExternal%",
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.openRemoteReadonly",
-        "title": "外部アプリで開く（読み取り専用）",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.openWithApp",
+        "title": "%command.openWithApp%",
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.openRemoteWriteBack",
-        "title": "外部アプリで開く（書き戻しあり）",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.openRemoteReadonly",
+        "title": "%command.openRemoteReadonly%",
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.openInVSCode",
-        "title": "VS Code で開く",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.openRemoteWriteBack",
+        "title": "%command.openRemoteWriteBack%",
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.uploadNow",
-        "title": "書き戻し中のファイルを今すぐアップロード",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.openInVSCode",
+        "title": "%command.openInVSCode%",
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.stopSession",
-        "title": "書き戻しを停止して一時ファイルを削除",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.uploadNow",
+        "title": "%command.uploadNow%",
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.syncAssociations",
-        "title": "editorAssociations を rules に合わせて更新",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.stopSession",
+        "title": "%command.stopSession%",
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.removeAssociations",
-        "title": "この拡張機能が登録した editorAssociations を削除",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.syncAssociations",
+        "title": "%command.syncAssociations%",
+        "category": "Click to Open Externally"
       },
       {
-        "command": "externalOpener.resetPrompts",
-        "title": "「今後聞かない」の選択をリセット",
-        "category": "External Opener"
+        "command": "clickToOpenExternally.removeAssociations",
+        "title": "%command.removeAssociations%",
+        "category": "Click to Open Externally"
+      },
+      {
+        "command": "clickToOpenExternally.resetPrompts",
+        "title": "%command.resetPrompts%",
+        "category": "Click to Open Externally"
       }
     ],
     "menus": {
       "explorer/context": [
         {
-          "command": "externalOpener.openExternal",
+          "command": "clickToOpenExternally.openExternal",
           "when": "!explorerResourceIsFolder",
           "group": "navigation@90"
         },
         {
-          "command": "externalOpener.openRemoteReadonly",
-          "when": "!explorerResourceIsFolder && resourceScheme != file",
+          "command": "clickToOpenExternally.openWithApp",
+          "when": "!explorerResourceIsFolder",
           "group": "navigation@91"
         },
         {
-          "command": "externalOpener.openRemoteWriteBack",
+          "command": "clickToOpenExternally.openRemoteReadonly",
           "when": "!explorerResourceIsFolder && resourceScheme != file",
           "group": "navigation@92"
         },
         {
-          "command": "externalOpener.openInVSCode",
-          "when": "!explorerResourceIsFolder",
+          "command": "clickToOpenExternally.openRemoteWriteBack",
+          "when": "!explorerResourceIsFolder && resourceScheme != file",
           "group": "navigation@93"
+        },
+        {
+          "command": "clickToOpenExternally.openInVSCode",
+          "when": "!explorerResourceIsFolder",
+          "group": "navigation@94"
         }
       ],
       "commandPalette": [
         {
-          "command": "externalOpener.openExternal",
+          "command": "clickToOpenExternally.openExternal",
           "when": "false"
         },
         {
-          "command": "externalOpener.openRemoteReadonly",
+          "command": "clickToOpenExternally.openWithApp",
           "when": "false"
         },
         {
-          "command": "externalOpener.openRemoteWriteBack",
+          "command": "clickToOpenExternally.openRemoteReadonly",
           "when": "false"
         },
         {
-          "command": "externalOpener.openInVSCode",
+          "command": "clickToOpenExternally.openRemoteWriteBack",
+          "when": "false"
+        },
+        {
+          "command": "clickToOpenExternally.openInVSCode",
           "when": "false"
         }
       ]
     }
   },
   "scripts": {
+    "vscode:prepublish": "npm run compile",
     "compile": "tsc -p .",
     "watch": "tsc -watch -p .",
     "test": "npm run compile && node ./out/test/runTest.js",
@@ -195,7 +245,7 @@
     "@types/node": "^18.19.0",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^2.4.0",
-    "@vscode/vsce": "^3.2.0",
+    "@vscode/vsce": "^4.1.1",
     "mocha": "^10.4.0",
     "typescript": "^5.4.0"
   }

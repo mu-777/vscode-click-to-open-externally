@@ -1,0 +1,86 @@
+# README のデモ GIF（images/demo.gif, images/demo.ja.gif）を録画する。
+# Actions タブから実行し、できた demo-gif をダウンロードして images/ に置く
+name: Demo GIF
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DEMO_EXTENSIONS: ${{ github.workspace }}/demo-out/extensions
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: 録画に使うソフトを入れる
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends \
+            xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils xdg-utils imagemagick ffmpeg dbus-x11 \
+            libreoffice-calc libreoffice-gtk3 adwaita-icon-theme fonts-noto-cjk fonts-noto-core
+          pip install --break-system-packages -q openpyxl python-pptx pillow
+
+      - name: 拡張機能と VS Code を用意する
+        run: |
+          mkdir -p demo-out
+          npm ci
+          npx vsce package --no-dependencies -o demo-out/ext.vsix
+          curl -fsSL "https://update.code.visualstudio.com/latest/linux-x64/stable" | tar xz -C demo-out
+          code=demo-out/VSCode-linux-x64/bin/code
+          "$code" --extensions-dir "$DEMO_EXTENSIONS" --install-extension demo-out/ext.vsix
+          python3 demo/make_files.py "$HOME/my-project"
+
+      - name: 録画する
+        run: |
+          export DISPLAY=:99 XCURSOR_THEME=Adwaita XCURSOR_SIZE=32
+          Xvfb :99 -screen 0 1280x720x24 & sleep 2
+          openbox --config-file demo/openbox.xml & sleep 1
+          xsetroot -solid '#3a4a63'
+          xdg-mime default libreoffice-calc.desktop application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+          # LibreOffice の初回起動の画面（ロゴ・ヒント・新機能）を出さない
+          sudo sed -i 's/^Logo=.*/Logo=0/' /etc/libreoffice/sofficerc
+          soffice --headless --convert-to pdf --outdir demo-out "$HOME/my-project/budget.xlsx"
+          python3 - <<'PY'
+          import pathlib
+          f = next(pathlib.Path.home().glob('.config/libreoffice/4/user/registrymodifications.xcu'))
+          items = ''.join(
+              f'<item oor:path="{p}"><prop oor:name="{n}" oor:op="fuse"><value>{v}</value></prop></item>'
+              for p, n, v in [
+                  ('/org.openoffice.Office.Common/Misc', 'ShowTipOfTheDay', 'false'),
+                  ('/org.openoffice.Office.Common/Misc', 'FirstRun', 'false'),
+                  ('/org.openoffice.Setup/Product', 'WhatsNew', 'false'),
+                  ('/org.openoffice.Setup/Product', 'WhatsNewDialog', 'false'),
+              ])
+          f.write_text(f.read_text().replace('</oor:items>', items + '</oor:items>'))
+          PY
+          for locale in en ja; do
+            out=demo-out/demo.gif; [ "$locale" = ja ] && out=demo-out/demo.ja.gif
+            node demo/record.mjs "$locale" demo-out/VSCode-linux-x64/code "$HOME/my-project" "$PWD/$out"
+            wmctrl -c LibreOffice || true
+            sleep 3
+          done
+
+      - name: 確認用の画面を残す
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-debug
+          path: demo-out/work-*/*.png
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: demo-gif
+          path: demo-out/demo*.gif
+          if-no-files-found: error
+          retention-days: 30

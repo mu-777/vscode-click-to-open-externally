@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 窓の位置と大きさは record.mjs が決める -->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <applications>
+    <application class="[Cc]ode*">
+      <decor>no</decor>
+      <maximized>no</maximized>
+    </application>
+    <application class="*office*">
+      <maximized>no</maximized>
+      <position force="yes"><x>620</x><y>0</y></position>
+    </application>
+  </applications>
+</openbox_config>

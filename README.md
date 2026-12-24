@@ -1,96 +1,79 @@
-# External Opener
+# Click to Open Externally
 
-VS Code のエクスプローラーでファイルを開いたとき、拡張子ごとに指定したデスクトップアプリ（Excel、PowerPoint、画像ビューアなど）で開く拡張機能。リモート接続（SSH / WSL / Dev Container）中は、ファイルを手元に一時ダウンロードして開き、必要なら保存時にリモートへ書き戻す。
+**Click a file in the VS Code Explorer. It opens in your favorite desktop app.**
 
-## インストール
+Excel for `.xlsx`, PowerPoint for `.pptx`, your image viewer for `.png`. Pick an app for each file type, then click to open.
 
-1. VS Code のコマンドパレットで「Extensions: Install from VSIX...」を実行
-2. `external-opener-0.1.0.vsix` を選択
+![Right-click a spreadsheet, choose "Always Open with This App", and from then on a click opens it in the app](images/demo.gif)
 
-リモート接続中でも、この拡張機能は手元の PC 側で動く（`extensionKind: ["ui"]`）。リモート側へのインストールは不要。
+[日本語の説明はこちら](https://github.com/mu-777/vscode-click-to-open-externally/blob/main/README.ja.md)
 
-## 設定
+- **Just click.** No right-click menu or shortcut needed once an extension is set up.
+- **It remembers.** Open a file from the right-click menu once, choose **Always Open with This App**, and you are done.
+- **Works on remotes.** With SSH, WSL, and Dev Containers, the file is downloaded and opened on your own PC. If you want, saving it uploads your changes, with a warning if someone else has changed the file in the meantime.
 
-`settings.json`（ユーザー設定）に書く。
+## Quick start
+
+1. Right-click a file in the Explorer and select **Open in External App**. To use an app other than the OS default, select **Open in External App (Choose App)...**.
+2. When asked whether to open that file type with the app from now on, select **Always Open with This App**.
+3. From now on, click any file with that extension to open it in the app.
+
+To open such a file inside VS Code instead, right-click it and select **Open in VS Code**.
+
+## Settings
+
+Search for "Click to Open Externally" in the Settings editor (`Ctrl+,` / `Cmd+,`). Under **Apps**, select **Add Item** and enter an extension and an app.
+
+| App value | Opens the file with |
+|---|---|
+| `default` | The OS default app |
+| Path to an executable, e.g. `C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE` | That app |
+| macOS app name, e.g. `Microsoft PowerPoint` | That app (`open -a`) |
+
+Extensions are case-insensitive, and the leading dot is optional. For compound extensions such as `.tar.gz`, the longest match wins.
+
+| Setting | Default | Description |
+|---|---|---|
+| `clickToOpenExternally.apps` | `{}` | The app for each extension |
+| `clickToOpenExternally.rules` | `[]` | Apps that need launch arguments (see below) |
+| `clickToOpenExternally.autoAssociate` | `true` | Keep `workbench.editorAssociations` in sync with `apps` and `rules`. You are asked before anything changes |
+| `clickToOpenExternally.remote.mode` | `ask` | How to open remote files: `ask`, `readonly`, or `writeBack` |
+| `clickToOpenExternally.remote.pollIntervalSeconds` | `3` | In write-back mode, how often to check for changes that file watching may have missed |
+
+### Launch arguments
+
+If an app needs launch arguments, use `rules` in `settings.json`. `${file}`, `${fileBasename}`, and `${fileDirname}` are replaced. If an extension is in both `apps` and `rules`, `apps` wins.
 
 ```jsonc
-"externalOpener.rules": [
-  // OS の既定アプリで開く
-  { "extensions": [".png", ".jpg", ".pdf"], "app": "default" },
-  // Windows: 実行ファイルを指定
-  { "extensions": [".xlsx", ".xls"], "app": "C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE" },
-  // macOS: アプリ名を指定（open -a で起動）
-  { "extensions": [".pptx"], "app": "Microsoft PowerPoint" },
-  // 引数を指定（${file} ${fileBasename} ${fileDirname} を置換）
+"clickToOpenExternally.rules": [
   { "extensions": [".docx"], "app": "C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE", "args": ["/q", "${file}"] }
 ]
 ```
 
-| 設定 | 既定値 | 内容 |
-|---|---|---|
-| `externalOpener.rules` | `[]` | 拡張子と起動アプリの対応。拡張子は大文字小文字を区別せず、先頭のドットは省略可。複合拡張子（`.tar.gz`）は長い方が優先 |
-| `externalOpener.autoAssociate` | `true` | `rules` の拡張子を `workbench.editorAssociations` に自動で登録・削除する（変更前に確認を表示） |
-| `externalOpener.remote.mode` | `ask` | リモートのファイルの開き方。`ask`（毎回選ぶ）/ `readonly` / `writeBack` |
-| `externalOpener.remote.pollIntervalSeconds` | `3` | 書き戻しモードで、ローカルの変更を確認する間隔（ファイル監視の取りこぼし対策） |
+## Remote files (SSH, WSL, Dev Containers)
 
-### `workbench.editorAssociations` について
+The extension runs on your own PC, so there is nothing to install on the remote. It downloads the file to a temporary folder and opens it in one of two modes. By default, you choose the mode each time.
 
-VS Code 本体の設定で、「どの拡張子をどのエディタで開くか」を決める。この拡張機能は `rules` の拡張子を `"*.xlsx": "externalOpener.open"` の形で自動登録する。
-
-- `rules` から外した拡張子は自動で削除する。ただし、手動で別のエディタに変えたものは削除しない
-- 他のエディタが割り当て済みの拡張子は、確認ダイアログで「上書き」と表示する
-- アンインストールする前に、コマンド「External Opener: この拡張機能が登録した editorAssociations を削除」を実行する（設定が残るため）
-
-## 使い方
-
-| 操作 | 動作 |
+| Mode | What happens |
 |---|---|
-| エクスプローラーでクリック / ダブルクリック | `rules` のアプリで開く。VS Code のタブが一瞬表示されてから閉じる |
-| 右クリック →「外部アプリで開く」 | 関連付けの有無にかかわらず外部アプリで開く（`rules` にない拡張子は OS の既定アプリ） |
-| 右クリック →「VS Code で開く」 | エディタを選んで VS Code 内で開く |
-| 右クリック →「外部アプリで開く（読み取り専用 / 書き戻しあり）」 | リモートのファイルのみ。今回だけモードを指定して開く |
+| Read-only | Opens a read-only copy. The remote file is not changed |
+| Write back | Each time you save, the file is uploaded to the remote |
 
-## リモートのファイル
+Before uploading, the extension checks whether the remote file has changed since you opened it. If it has, you can overwrite it, save yours as a copy next to it, or cancel.
 
-1. リモートのファイルを手元の一時フォルダ（`<OS の一時フォルダ>/vscode-external-opener/`）へダウンロードし、アプリで開く
-2. モードによって動作が変わる
+- Write-back works while the VS Code window you opened the file from is open.
+- If changes were not uploaded, you are notified the next time you open that remote.
+- Use **Upload Local Changes Now** in the Command Palette if a save was not detected.
 
-| モード | 動作 |
-|---|---|
-| 読み取り専用 | 一時ファイルに読み取り専用属性を付ける（Office は読み取り専用で開く）。リモートは変更しない |
-| 書き戻し | 一時ファイルの保存を検知すると、リモートへアップロードする |
+## Good to know
 
-`ask` のときは開くたびに選ぶ。「このファイルは今後聞かない」を選ぶと、そのファイルでは以後聞かない（コマンド「「今後聞かない」の選択をリセット」で元に戻せる）。
+- **A tab flashes briefly** when you click a file. The VS Code API does not allow opening a file without one.
+- **A single click opens the app**, because that is how VS Code opens files by default. To require a double-click, set `"workbench.list.openMode": "doubleClick"` (this applies to all files).
+- **Before uninstalling**, run **Remove editorAssociations Added by This Extension** in the Command Palette. Otherwise the entries stay in your user settings.
+- Excel cannot open two workbooks with the same name at once, even from different folders.
+- If someone else saves the remote file in the instant between the check and the upload, their change cannot be detected.
+- On Windows, the default app is started through `cmd`, so a path containing `%` may be expanded as an environment variable.
 
-### 書き戻し時の競合確認
+## Feedback
 
-- 開いた時点のリモートの状態（更新日時・サイズ・ハッシュ）を記録する
-- 書き戻す直前にリモートを再確認する。**変わっていなければ確認なしで上書きする**
-- 他者の変更があったときだけ警告し、「上書きする / 別名でリモートに保存（`名前 (local 日時).拡張子`）/ キャンセル」を選ぶ
-- キャンセルした場合、変更はローカルにだけ残る。次に保存したときに再確認する
-
-### 一時ファイルと未送信の変更
-
-- 同期済みの一時ファイルは、次に VS Code を起動したときに削除する（アプリで開いていて消せないものは次回に持ち越す）
-- 書き戻していない変更が残っていれば、起動時に通知する（同じリモートに接続したウィンドウのみ）
-- コマンド「書き戻し中のファイルを今すぐアップロード」「書き戻しを停止して一時ファイルを削除」で手動操作できる
-
-## 制約
-
-| 項目 | 内容 |
-|---|---|
-| タブのちらつき | VS Code の API 上、一瞬タブが開くのは避けられない |
-| シングルクリック | VS Code の既定ではシングルクリックでも開く。ダブルクリックのみにするには `"workbench.list.openMode": "doubleClick"`（全ファイルに影響） |
-| 保存の検知 | フォルダ監視と定期チェックの二重で検知する。アプリの保存方式によっては検知できない可能性があるので、そのときは「今すぐアップロード」を使う |
-| 競合確認の隙間 | 確認してから上書きするまでの間に他者が保存した変更は検知できない（リモート側にロックの仕組みがないため） |
-| 同名ファイル | Excel は同名のブックを同時に開けない。リモートの別フォルダにある同名ファイルを同時に開くと失敗する |
-| 書き戻しの範囲 | 書き戻しは、そのファイルを開いた VS Code ウィンドウが開いている間だけ動く |
-| Windows の既定アプリ | `cmd /c start` で起動する。パスに `%` を含む場合、環境変数として展開される可能性がある |
-
-## 開発
-
-```bash
-npm install
-npm test        # VS Code を起動して結合テスト（Linux では xvfb-run が必要）
-npm run package # .vsix を生成
-```
+Please report bugs and requests in [GitHub Issues](https://github.com/mu-777/vscode-click-to-open-externally/issues). English and Japanese are both welcome.

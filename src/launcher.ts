@@ -1,6 +1,7 @@
 import { spawn, SpawnOptions } from 'child_process';
 import * as os from 'os';
 import * as path from 'path';
+import * as vscode from 'vscode';
 import { Rule } from './rules';
 
 export interface LaunchCommand {
@@ -87,7 +88,7 @@ export function launch(rule: Rule, file: string): Promise<void> {
       child.once('error', (err) => {
         if (!settled) {
           settled = true;
-          reject(new Error(`起動に失敗しました: ${cmd.command} (${err.message})`));
+          reject(new Error(vscode.l10n.t('Failed to start {0} ({1})', cmd.command, err.message)));
         }
       });
       child.once('spawn', () => {

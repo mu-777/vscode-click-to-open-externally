@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // .node-version の Node を fnm 経由で使う
+      "label": "compile",
+      "type": "shell",
+      "command": "fnm exec -- npm.cmd run compile",
+      "problemMatcher": "$tsc"
+    },
+    {
+      // 保存するたびにビルドする。F5 で自動的に始まり、止めるまで動き続ける
+      "label": "watch",
+      "type": "shell",
+      "command": "fnm exec -- npm.cmd run watch",
+      "isBackground": true,
+      "problemMatcher": "$tsc-watch",
+      "presentation": { "reveal": "never" },
+      "group": { "kind": "build", "isDefault": true }
+    }
+  ]
+}

@@ -2,7 +2,15 @@ src/**
 out/test/**
 test-fixtures/**
 .vscode-test/**
+.vscode/**
+.github/**
+RELEASING.md
+.node-version
 node_modules/**
 **/*.map
 tsconfig.json
 .gitignore
+README.ja.md
+images/demo*.gif
+images/icon.svg
+demo/**
